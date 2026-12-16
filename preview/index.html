@@ -71,7 +71,9 @@
   figcaption { font-size: .8rem; margin-top: .25rem; }
   figcaption, .tag, .note { color: var(--muted); }
   .tag { font-size: .82rem; font-weight: 700; }
-  .card-meta { display: flex; flex-wrap: wrap; gap: .15rem .75rem; font-size: .85rem; }
+  .card-meta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .2rem .65rem; margin: .75rem 0; font-size: .85rem; }
+  .card-meta dt { color: var(--muted); font-weight: 600; }
+  .card-meta dd { margin: 0; }
   .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .9rem; }
   .actions button { width: auto; }
   dialog { width: min(44rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); border: 1px solid var(--control-border); border-radius: .8rem; padding: 1rem; color: inherit; background: var(--surface); }
@@ -161,7 +163,7 @@
   <details id="coverage">
     <summary>About this index</summary>
     <p>Search 366 files and design links from public sources such as the <a href="https://salvagegarden.notion.site/Assistive-Tech-21fd423c244c807c9642c6efc41259f4" target="_blank" rel="noopener noreferrer">Salvage Garden catalogue</a>, <a href="https://drive.google.com/drive/folders/1FDHkJ5J0xeM-DsWTQR5IANXefQMGFSET" target="_blank" rel="noopener noreferrer">Google Drive</a>, and <a href="https://www.printables.com/@SaadCaffeine/collections/451391" target="_blank" rel="noopener noreferrer">Printables</a>. Some designs and downloads may be missing.</p>
-    <p>A project image shows the design; a file preview shows the file itself. Open the original page for downloads or instructions.</p>
+    <p>Images may show a file, a related part, or the finished design. Open the original page for downloads or instructions.</p>
     <p>Dates come from the source when available. A publisher is the account or group credited by the source, which may not own the design.</p>
   </details>
   <p id="count" role="status" aria-live="polite"></p>
@@ -394,10 +396,6 @@
     "Archive bundle": "ZIP of files",
     "Archive member": "File in a ZIP",
   };
-  const contributorCredits = {
-    "braillerap/BrailleRap contributors": "BrailleRap contributors",
-    "saadcaffeine/BrailleRap-SG contributors": "BrailleRap Singapore contributors",
-  };
   const filterLabels = {
     source: sourceLabels, kind: kindLabels,
     category: { Unclassified: "No category listed" },
@@ -446,30 +444,37 @@
     return node;
   }
 
-  function cardDate(date) {
-    if (!date) return "";
-    if (date.endsWith(" (Salvage Garden write-up)")) {
-      return date.replace(/^Updated /, "Update noted ").replace(" (Salvage Garden write-up)", " by Salvage Garden");
+  function dateFields(date) {
+    if (!date) return [];
+    if (date.endsWith(" (source file dates)")) {
+      return date.replace(" (source file dates)", "").split("; ").map(fileDate => {
+        const [format, ...parts] = fileDate.split(" ");
+        return [`${format} date`, parts.join(" ")];
+      });
     }
-    if (date.endsWith(" (file listing)")) return `File date: ${date.replace(" (file listing)", "")}`;
-    return date.replace(/ \((?:Drive display|source file dates)\)$/, "");
+    if (date.endsWith(" (Salvage Garden write-up)")) {
+      return [["Update noted", date.replace(/^Updated /, "").replace(" (Salvage Garden write-up)", " · Salvage Garden")]];
+    }
+    if (date.endsWith(" (file listing)")) return [["File date", date.replace(" (file listing)", "")]];
+    const match = date.match(/^(Updated|Modified) (.+)$/);
+    return match ? [[match[1], match[2].replace(" (Drive display)", "")]] : [["Date", date]];
   }
 
   function card(entry) {
     const item = document.createElement("article");
     item.append(
-      element("p", [sourceLabels[entry.source] || entry.source, entry.format].filter(Boolean).join(" · "), "tag"),
+      element("p", sourceLabels[entry.source] || entry.source, "tag"),
       element("h2", entry.title),
     );
     const thumbnailLabel = entry.thumbnailKind === "source" ? "Project image" :
       entry.format === "PDF" ? "First page" : entry.format === "DXF" ? "Simplified drawing" :
       entry.thumbnailKind === "embedded" ? "Image from the file" : "File preview";
-    const preview = entry.thumbnail ? [entry.thumbnail, `${thumbnailLabel} of ${entry.title}`, thumbnailLabel] :
-      entry.sourceImage ? [entry.sourceImage, `Project image of ${entry.title}`, "Project image"] :
-      entry.projectImage ? [entry.projectImage, `Preview of a related file: ${entry.projectImageName}`, "Related file preview"] :
+    const preview = entry.thumbnail ? [entry.thumbnail, `${thumbnailLabel} of ${entry.title}`] :
+      entry.sourceImage ? [entry.sourceImage, `Project image of ${entry.title}`] :
+      entry.projectImage ? [entry.projectImage, `Preview of a related file: ${entry.projectImageName}`] :
       previews[entry.title];
     if (preview) {
-      const [url, alt, credit] = preview;
+      const [url, alt] = preview;
       const figure = document.createElement("figure");
       const image = document.createElement("img");
       image.alt = alt;
@@ -478,29 +483,29 @@
       image.referrerPolicy = "no-referrer";
       image.addEventListener("error", () => figure.remove(), { once: true });
       image.src = url;
-      const caption = element("figcaption", credit);
-      if (entry.thumbnailKind === "source" || ((entry.sourceImage || entry.projectImage) && !entry.thumbnail)) {
+      figure.append(image);
+      const imagePage = entry.thumbnailKind === "source" || (!entry.thumbnail && entry.sourceImage) ? entry.imageSourceUrl :
+        !entry.thumbnail && entry.projectImage ? entry.projectImageSource : "";
+      if (imagePage && imagePage !== entry.url && imagePage !== url) {
+        const caption = document.createElement("figcaption");
         const source = element("a", "Image source");
-        source.href = entry.thumbnailKind === "source" || entry.sourceImage ? entry.imageSourceUrl || entry.url : entry.projectImageSource;
+        source.href = imagePage;
         source.target = "_blank";
         source.rel = "noopener noreferrer";
-        const creditName = (entry.imageCredit || "").replace(/^Salvage Garden (?:public Notion.*|project photo)$/, "Salvage Garden");
-        if (creditName && creditName !== "Owner hidden in public listing") {
-          source.textContent = sourceLabels[creditName] || creditName;
-        }
-        source.setAttribute("aria-label", `Image source: ${source.textContent}`);
-        caption.append(document.createTextNode(" · "), source);
+        caption.append(source);
+        figure.append(caption);
       }
-      figure.append(image, caption);
       item.append(figure);
     }
-    const credit = contributorCredits[entry.publisher];
-    const publisher = entry.publisher && entry.publisher !== "Owner hidden in public listing"
-      ? credit ? `Credit: ${credit}` : `Publisher: ${entry.publisher.replace(/ \(listing\)$/, "")}` : "";
-    const details = [publisher, cardDate(entry.date)].filter(Boolean);
+    const details = [
+      ["Format", entry.format],
+      ["Category", entry.category === "Unclassified" ? "" : entry.category],
+      ["Publisher / owner", entry.publisher === "Owner hidden in public listing" ? "" : entry.publisher],
+      ...dateFields(entry.date),
+    ].filter(([, value]) => value);
     if (details.length) {
-      const metadata = element("p", "", "note card-meta");
-      metadata.append(...details.map(detail => element("span", detail)));
+      const metadata = element("dl", "", "card-meta");
+      for (const [label, value] of details) metadata.append(element("dt", label), element("dd", value));
       item.append(metadata);
     }
     const label = { "Individual file": "Open original file", "Model or download page": "Open design page",
