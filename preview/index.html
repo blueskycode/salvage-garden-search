@@ -71,6 +71,7 @@
   figcaption { font-size: .8rem; margin-top: .25rem; }
   figcaption, .tag, .note { color: var(--muted); }
   .tag { font-size: .82rem; font-weight: 700; }
+  .card-meta { display: flex; flex-wrap: wrap; gap: .15rem .75rem; font-size: .85rem; }
   .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .9rem; }
   .actions button { width: auto; }
   dialog { width: min(44rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); border: 1px solid var(--control-border); border-radius: .8rem; padding: 1rem; color: inherit; background: var(--surface); }
@@ -161,6 +162,7 @@
     <summary>About this index</summary>
     <p>Search 366 files and design links from public sources such as the <a href="https://salvagegarden.notion.site/Assistive-Tech-21fd423c244c807c9642c6efc41259f4" target="_blank" rel="noopener noreferrer">Salvage Garden catalogue</a>, <a href="https://drive.google.com/drive/folders/1FDHkJ5J0xeM-DsWTQR5IANXefQMGFSET" target="_blank" rel="noopener noreferrer">Google Drive</a>, and <a href="https://www.printables.com/@SaadCaffeine/collections/451391" target="_blank" rel="noopener noreferrer">Printables</a>. Some designs and downloads may be missing.</p>
     <p>A project image shows the design; a file preview shows the file itself. Open the original page for downloads or instructions.</p>
+    <p>Dates come from the source when available. A publisher is the account or group credited by the source, which may not own the design.</p>
   </details>
   <p id="count" role="status" aria-live="polite"></p>
   <div id="results"></div>
@@ -392,6 +394,10 @@
     "Archive bundle": "ZIP of files",
     "Archive member": "File in a ZIP",
   };
+  const contributorCredits = {
+    "braillerap/BrailleRap contributors": "BrailleRap contributors",
+    "saadcaffeine/BrailleRap-SG contributors": "BrailleRap Singapore contributors",
+  };
   const filterLabels = {
     source: sourceLabels, kind: kindLabels,
     category: { Unclassified: "No category listed" },
@@ -440,6 +446,15 @@
     return node;
   }
 
+  function cardDate(date) {
+    if (!date) return "";
+    if (date.endsWith(" (Salvage Garden write-up)")) {
+      return date.replace(/^Updated /, "Update noted ").replace(" (Salvage Garden write-up)", " by Salvage Garden");
+    }
+    if (date.endsWith(" (file listing)")) return `File date: ${date.replace(" (file listing)", "")}`;
+    return date.replace(/ \((?:Drive display|source file dates)\)$/, "");
+  }
+
   function card(entry) {
     const item = document.createElement("article");
     item.append(
@@ -478,6 +493,15 @@
       }
       figure.append(image, caption);
       item.append(figure);
+    }
+    const credit = contributorCredits[entry.publisher];
+    const publisher = entry.publisher && entry.publisher !== "Owner hidden in public listing"
+      ? credit ? `Credit: ${credit}` : `Publisher: ${entry.publisher.replace(/ \(listing\)$/, "")}` : "";
+    const details = [publisher, cardDate(entry.date)].filter(Boolean);
+    if (details.length) {
+      const metadata = element("p", "", "note card-meta");
+      metadata.append(...details.map(detail => element("span", detail)));
+      item.append(metadata);
     }
     const label = { "Individual file": "Open original file", "Model or download page": "Open design page",
       "Collection or folder": "Open collection", "Archive bundle": "Download ZIP",
