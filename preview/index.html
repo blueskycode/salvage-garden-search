@@ -4,7 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Design file index · Salvage Garden</title>
+<title>Salvage Garden Search — Assistive Device Designs</title>
+<meta name="description" content="Find assistive device designs, original files, and 3D previews from Salvage Garden and other public sources.">
+<link rel="icon" type="image/svg+xml" href="https://blueskycode.github.io/salvage-garden-search/favicon.svg">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Salvage Garden Search — Assistive Device Designs">
+<meta property="og:description" content="Find assistive device designs, original files, and 3D previews.">
+<meta property="og:url" content="https://blueskycode.github.io/salvage-garden-search/preview/">
+<meta property="og:image" content="https://blueskycode.github.io/salvage-garden-search/share-card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Salvage Garden Search — Find assistive device designs">
 <script>
   const systemTheme = matchMedia("(prefers-color-scheme: dark)");
   let themePreference;
@@ -133,38 +144,39 @@
       <label for="query">Search <input id="query" type="search" placeholder="e.g. pen holder, STL, v1.0, Tampines"></label>
       <details id="source" class="filter"><summary>Source <span class="filter-selection"></span></summary>
         <fieldset class="filter-panel"><legend>Sources</legend>
-          <div class="filter-actions"><button type="button" data-action="all">Check all</button><button type="button" data-action="none">Clear all</button></div>
+          <div class="filter-actions"><button type="button" data-action="none">Clear all</button></div>
           <div class="filter-options"></div>
         </fieldset>
       </details>
       <details id="category" class="filter"><summary>Category <span class="filter-selection"></span></summary>
         <fieldset class="filter-panel"><legend>Categories</legend>
-          <div class="filter-actions"><button type="button" data-action="all">Check all</button><button type="button" data-action="none">Clear all</button></div>
+          <div class="filter-actions"><button type="button" data-action="none">Clear all</button></div>
           <div class="filter-options"></div>
         </fieldset>
       </details>
       <details id="kind" class="filter"><summary>Entry type <span class="filter-selection"></span></summary>
         <fieldset class="filter-panel"><legend>Entry types</legend>
-          <div class="filter-actions"><button type="button" data-action="all">Check all</button><button type="button" data-action="none">Clear all</button></div>
+          <div class="filter-actions"><button type="button" data-action="none">Clear all</button></div>
           <div class="filter-options"></div>
         </fieldset>
       </details>
       <details id="format" class="filter"><summary>File type <span class="filter-selection"></span></summary>
         <fieldset class="filter-panel"><legend>File types</legend>
-          <div class="filter-actions"><button type="button" data-action="all">Check all</button><button type="button" data-action="none">Clear all</button></div>
+          <div class="filter-actions"><button type="button" data-action="none">Clear all</button></div>
           <div class="filter-options"></div>
         </fieldset>
       </details>
       <button type="reset">Clear</button>
     </div>
   </form>
-  <p class="note">Results are listed A–Z.</p>
+  <p class="note">Results are listed A–Z. Leave a filter unchecked to include everything in it.</p>
   <p><button type="button" id="local-preview">Preview a local STL</button></p>
   <details id="coverage">
     <summary>About this index</summary>
     <p>Search 366 files and design links from public sources such as the <a href="https://salvagegarden.notion.site/Assistive-Tech-21fd423c244c807c9642c6efc41259f4" target="_blank" rel="noopener noreferrer">Salvage Garden catalogue</a>, <a href="https://drive.google.com/drive/folders/1FDHkJ5J0xeM-DsWTQR5IANXefQMGFSET" target="_blank" rel="noopener noreferrer">Google Drive</a>, and <a href="https://www.printables.com/@SaadCaffeine/collections/451391" target="_blank" rel="noopener noreferrer">Printables</a>. Some designs and downloads may be missing.</p>
     <p>Images may show a file, a related part, or the finished design. Open the original page for downloads or instructions.</p>
     <p>Dates come from the source when available. A publisher is the account or group credited by the source, which may not own the design.</p>
+    <p class="note">Site version: <code id="site-version">82e0e2b39779</code></p>
   </details>
   <p id="count" role="status" aria-live="polite"></p>
   <div id="results"></div>
@@ -415,18 +427,13 @@
       checkbox.type = "checkbox";
       checkbox.name = key;
       checkbox.value = value;
-      checkbox.defaultChecked = true;
       label.append(checkbox, document.createTextNode(labelFor(value)));
       options.append(label);
     }
-    for (const button of menu.querySelectorAll("[data-action]")) {
-      button.addEventListener("click", () => {
-        for (const checkbox of options.querySelectorAll("input")) {
-          checkbox.checked = button.dataset.action === "all";
-        }
-        render();
-      });
-    }
+    menu.querySelector("[data-action=none]").addEventListener("click", () => {
+      for (const checkbox of options.querySelectorAll("input")) checkbox.checked = false;
+      render();
+    });
     menu.addEventListener("keydown", event => {
       if (event.key !== "Escape") return;
       menu.open = false;
@@ -560,7 +567,7 @@
     const selected = filters.map(([key, menu]) => {
       const checkboxes = [...menu.querySelectorAll('input[type="checkbox"]')];
       const values = new Set(checkboxes.filter(input => input.checked).map(input => input.value));
-      menu.querySelector(".filter-selection").textContent = values.size === checkboxes.length
+      menu.querySelector(".filter-selection").textContent = !values.size || values.size === checkboxes.length
         ? "(All)" : `(${values.size} of ${checkboxes.length})`;
       return [key, values];
     });
@@ -569,7 +576,7 @@
         "format", "version", "date", "publisher", "location", "bundle"]
         .map(key => entry[key] || "").concat(sourceLabels[entry.source] || "", kindLabels[entry.kind] || "").join(" "));
       return terms.every(term => searchable.includes(term)) &&
-        selected.every(([key, values]) => values.has(filterValue(entry, key)));
+        selected.every(([key, values]) => !values.size || values.has(filterValue(entry, key)));
     });
     count.textContent = `${matches.length} of ${entries.length} results`;
     results.replaceChildren(...matches.map(card));
