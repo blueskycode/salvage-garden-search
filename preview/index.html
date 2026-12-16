@@ -32,8 +32,11 @@
   .wrap { max-width: 74rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 3rem); }
   header { background: #14382c; color: #fff; padding-block: 2.5rem; }
   header p { max-width: 62ch; margin-block: .4rem 0; }
-  .header-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .35rem 1rem; }
-  #theme-toggle { color: var(--text); }
+  .header-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: .5rem; }
+  #theme-toggle { width: 44px; height: 44px; padding: 0; color: #fff; background: transparent; border-color: #a4c0b3; border-radius: 50%; }
+  #theme-toggle svg { display: block; width: 1.15rem; height: 1.15rem; margin: auto; }
+  #theme-toggle .sun, #theme-toggle[aria-pressed="true"] .moon { display: none; }
+  #theme-toggle[aria-pressed="true"] .sun { display: block; }
   #theme-toggle:focus-visible { outline-color: #d5efb9; }
   .eyebrow { color: #d5efb9; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; font-size: .8rem; }
   h1 { font-size: clamp(2rem, 6vw, 3.5rem); line-height: 1.1; margin: .35rem 0 .65rem; }
@@ -66,7 +69,7 @@
   figure { margin: .75rem 0; }
   figure img { display: block; width: 100%; height: 10rem; object-fit: contain; background: #eef3ee; border-radius: .4rem; }
   figcaption { font-size: .8rem; margin-top: .25rem; }
-  figcaption, .tag, dt, .note { color: var(--muted); }
+  figcaption, .tag, .note { color: var(--muted); }
   .tag { font-size: .82rem; font-weight: 700; }
   .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .9rem; }
   .actions button { width: auto; }
@@ -97,27 +100,28 @@
   @media (prefers-reduced-motion: reduce) {
     #stl-status.loading::before { animation: none; }
   }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: .2rem .65rem; margin: .75rem 0; font-size: .9rem; }
-  dt { font-weight: 600; }
-  dd { margin: 0; min-width: 0; }
   a { color: var(--link); text-underline-offset: .2em; font-weight: 650; }
   details { margin-block: 1rem; }
   summary { cursor: pointer; font-weight: 650; }
-  .coverage-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: .75rem; list-style: none; padding: 0; }
-  .coverage-list li { border: 1px solid var(--border); border-radius: .65rem; background: var(--surface); padding: .8rem 1rem; }
-  .coverage-list p { margin: .35rem 0 0; }
 </style>
 </head>
 <body>
 <aside class="wrap" aria-label="Deployment preview"><p><strong>Preview — not yet live.</strong> <a href="../">Open the live site</a></p></aside>
 <header>
   <div class="wrap">
-    <p class="eyebrow">Salvage Garden · volunteer reference</p>
+    <p class="eyebrow">Salvage Garden</p>
     <div class="header-heading">
       <h1 id="page-title" tabindex="-1">Design file index</h1>
-      <button type="button" id="theme-toggle" aria-pressed="false">Dark mode</button>
+      <button type="button" id="theme-toggle" aria-label="Dark mode" aria-pressed="false" title="Switch to dark mode">
+        <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M20.9 13.5A9 9 0 0 1 10.5 3.1a9 9 0 1 0 10.4 10.4Z"/>
+        </svg>
+        <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/>
+        </svg>
+      </button>
     </div>
-    <p>Find a filename, design, or collection. Source links open in a new tab. Search works offline; previews and original files load from public online sources.</p>
+    <p>Find a filename, design, or collection.</p>
   </div>
 </header>
 <main class="wrap">
@@ -151,34 +155,15 @@
       <button type="reset">Clear</button>
     </div>
   </form>
-  <p class="note">Results are sorted A–Z by title. Choose any matching items within each filter. Filters combine together; clearing every item in a filter shows no matches. Clear restores all selections.</p>
+  <p class="note">Results are listed A–Z.</p>
   <p><button type="button" id="local-preview">Preview a local STL</button></p>
-  <p><a href="#coverage">Check which sources this index covers</a></p>
-  <details>
-    <summary>What the index covers</summary>
-    <p>Public-source snapshot, 14 Dec 2026. It combines filename-level records from the public <a href="https://linktr.ee/salvagegarden" target="_blank" rel="noopener noreferrer">Linktree</a> → Drive → “Upload your MIT designs!” folder and its visible design subfolders with selected published models and source locations. Galleries are leads for further search, not exhaustive inventories. The public Drive also has QR-image folders, omitted here because they are not design files. No private Drive or WhatsApp content was accessed.</p>
-    <p>Categories and short descriptions are for finding things; descriptions marked “filename suggests” are unconfirmed. Dates retain the source’s labels; Drive sometimes omits the year. A filename version is not proof that the group recommends that revision. Publisher accounts are listed when known; they are not necessarily the design owners. Source links open file or model pages with their own download controls.</p>
-    <p>Hosted STL and OBJ models open directly from a pinned GitHub snapshot. Model thumbnails and drawing previews load online; unsupported or unavailable files retain their original links and an explanation. Choosing a local STL is optional, and the file stays in your browser. A geometric preview does not establish print readiness or suitability.</p>
-    <p>Listing cards may show an image from their public source page even when no model file is available. These are labelled “Source image” with an image-source link; they illustrate the project and are not proof of the exact file revision. They load from the original image host and may become unavailable independently of the mirrored models.</p>
+  <details id="coverage">
+    <summary>About this index</summary>
+    <p>Search 366 files and design links from public sources such as the <a href="https://salvagegarden.notion.site/Assistive-Tech-21fd423c244c807c9642c6efc41259f4" target="_blank" rel="noopener noreferrer">Salvage Garden catalogue</a>, <a href="https://drive.google.com/drive/folders/1FDHkJ5J0xeM-DsWTQR5IANXefQMGFSET" target="_blank" rel="noopener noreferrer">Google Drive</a>, and <a href="https://www.printables.com/@SaadCaffeine/collections/451391" target="_blank" rel="noopener noreferrer">Printables</a>. Some designs and downloads may be missing.</p>
+    <p>A project image shows the design; a file preview shows the file itself. Open the original page for downloads or instructions.</p>
   </details>
   <p id="count" role="status" aria-live="polite"></p>
   <div id="results"></div>
-  <section id="coverage" aria-labelledby="coverage-title">
-    <h2 id="coverage-title">Source coverage</h2>
-    <p><strong>Coverage snapshot: 15 Dec 2026. The public inventory is incomplete.</strong> This page searches 366 records, including files, bundles, and listing leads; multiple records can describe the same design. A missing result may be in an unindexed collection, a source we could not access, or a location that has not been identified. Each card shows whether its file is hosted for preview.</p>
-    <ul class="coverage-list">
-      <li><strong>Partial · <a href="https://drive.google.com/drive/folders/1FDHkJ5J0xeM-DsWTQR5IANXefQMGFSET" target="_blank" rel="noopener noreferrer">Google Drive: shareables</a></strong><p>Design files from the visible “Upload your MIT designs!” folder and its design subfolders are indexed.</p><p><strong>Why partial:</strong> The audit started from the public folder linked on Linktree. That listing doesn’t identify other shared Drives or show a complete revision history. The neighbouring QR folders held images and were excluded from the design-file index.</p></li>
-      <li><strong>Partial · <a href="https://www.printables.com/@SaadCaffeine/collections/451391" target="_blank" rel="noopener noreferrer">Printables</a></strong><p>Selected SalvageGarden, Facilitators Set, and InclusiveGames model pages are searchable.</p><p><strong>Why partial:</strong> Direct requests to the main collection were blocked during the audit. The index uses model links found in project write-ups and public search results; these don’t show every collection entry or every downloadable filename.</p></li>
-      <li><strong>Partial · <a href="https://www.thingiverse.com/saadcaffeine/collections/28900041/things" target="_blank" rel="noopener noreferrer">Thingiverse</a></strong><p>Two models linked by the Salvage Garden website are searchable.</p><p><strong>Why partial:</strong> The collection page did not return a readable list when checked. The two model links were verified separately through the website and public search results.</p></li>
-      <li><strong>Partial · <a href="https://cults3d.com/en/design-collections/saadcaffeine/salvagegarden-assistive-devices" target="_blank" rel="noopener noreferrer">Cults3D</a></strong><p>Selected listings and filenames are searchable.</p><p><strong>Why partial:</strong> The direct collection request was blocked during the audit. Some individual listings exposed filenames in search results, but those results didn’t establish the full inventory or which files can be downloaded.</p></li>
-      <li><strong>Partial · <a href="https://www.tinkercad.com/users/c4wIcN80QDJ-saad-salvagegarden" target="_blank" rel="noopener noreferrer">Tinkercad</a> and <a href="https://makerworld.com/en/@saad.caffeine/upload" target="_blank" rel="noopener noreferrer">MakerWorld</a></strong><p>Two Tinkercad designs and one MakerWorld model are searchable.</p><p><strong>Why partial:</strong> The Tinkercad profile didn’t return a readable gallery, though search exposed individual designs. For MakerWorld, the audit identified the profile and a relevant listing from public search, then stopped short of reviewing every model and export option.</p></li>
-      <li><strong>Partial · <a href="https://github.com/saadcaffeine/BrailleRap-SG" target="_blank" rel="noopener noreferrer">BrailleRap-SG on GitHub</a></strong><p>The audit includes printed parts, archived model files, laser-cut drawings and selected supporting documents. Retrieved STL and OBJ files have pinned in-page previews.</p><p><strong>Why partial:</strong> This is a bounded design-file inventory, not the entire repository, firmware or revision history.</p></li>
-      <li><strong>Partial · <a href="https://salvage.garden/our-assistive-devices/" target="_blank" rel="noopener noreferrer">Salvage Garden website</a> and <a href="https://tomglobal.org/project/adaptive-mobility-trainer-64f58bd95a73c213940bdebd" target="_blank" rel="noopener noreferrer">TOM Global</a></strong><p>Selected website files and upstream mobility model pages are indexed. The public segmentation ZIP and its four members were verified.</p><p><strong>Why partial:</strong> Files outside the checked pages and their visible links may still be missing. On TOM Global the audit identified relevant download pages, but didn’t open every bundle to list the files inside.</p></li>
-      <li><strong>Partial · <a href="https://salvagegarden.notion.site/Assistive-Tech-21fd423c244c807c9642c6efc41259f4" target="_blank" rel="noopener noreferrer">Notion Assistive Tech</a></strong><p>The source audit counted 90 visible project cards in the public Catalogue. This prototype only searches the catalogue link.</p><p><strong>Why partial:</strong> The Catalogue was accessible through the Problem statements breadcrumb, but its cards are project listings. Their file attachments and the separate ATs register have not been fully inventoried.</p></li>
-      <li><strong>Discovery only · <a href="https://linktr.ee/salvagegarden" target="_blank" rel="noopener noreferrer">Linktree</a> and <a href="https://www.instagram.com/salvagegardenmakerspace/" target="_blank" rel="noopener noreferrer">Instagram</a></strong><p>Used to identify sources. Their individual links, posts, and media are outside file search unless indexed separately.</p></li>
-      <li><strong>Outside public coverage · WhatsApp and private storage</strong><p>Volunteer chat and other member-only locations were not accessed. A file could exist in those locations even if no public copy is listed.</p></li>
-    </ul>
-  </section>
   <noscript><p>Enable JavaScript to search this index. You can still open the <a href="https://drive.google.com/drive/folders/13-TarH5oE9sCWtL-NTtmr14S-QLqpbqT" target="_blank" rel="noopener noreferrer">design upload folder</a> and the <a href="https://www.printables.com/@SaadCaffeine/collections/451391" target="_blank" rel="noopener noreferrer">Printables collection</a>.</p></noscript>
 </main>
 <button type="button" id="back-to-top" aria-label="Back to top" title="Back to top" hidden>↑</button>
@@ -386,20 +371,48 @@
   const query = document.getElementById("query");
   const results = document.getElementById("results");
   const count = document.getElementById("count");
+  const sourceLabels = {
+    "notion-catalogue": "Salvage Garden catalogue",
+    website: "Salvage Garden website",
+    "braillerap-sg": "BrailleRap Singapore",
+    "braillerap-upstream": "BrailleRap",
+    "drive-upload": "Google Drive · Design uploads",
+    "drive-alp": "Google Drive · ALP folder",
+    "drive-toev01": "Google Drive · Toenail cutter",
+    "drive-drive": "Google Drive",
+    printables: "Printables", cults3d: "Cults3D", tom: "TOM Global",
+    makerworld: "MakerWorld", thingiverse: "Thingiverse", tinkercad: "Tinkercad",
+    "makers-making-change": "Makers Making Change",
+    "mobility-community": "Mobility Community",
+  };
+  const kindLabels = {
+    "Individual file": "File",
+    "Model or download page": "Design page",
+    "Collection or folder": "Collection",
+    "Archive bundle": "ZIP of files",
+    "Archive member": "File in a ZIP",
+  };
+  const filterLabels = {
+    source: sourceLabels, kind: kindLabels,
+    category: { Unclassified: "No category listed" },
+    format: { "Not specified": "No file type listed" },
+  };
   const filters = ["source", "category", "kind", "format"].map(key => [key, document.getElementById(key)]);
   function filterValue(entry, key) {
     return key === "format" ? (entry.format ? entry.format.toUpperCase() : "Not specified") : entry[key];
   }
   for (const [key, menu] of filters) {
     const options = menu.querySelector(".filter-options");
-    for (const value of [...new Set(entries.map(entry => filterValue(entry, key)))].sort()) {
+    const labelFor = value => filterLabels[key]?.[value] || value;
+    const values = [...new Set(entries.map(entry => filterValue(entry, key)))];
+    for (const value of values.sort((left, right) => labelFor(left).localeCompare(labelFor(right)))) {
       const label = document.createElement("label");
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
       checkbox.name = key;
       checkbox.value = value;
       checkbox.defaultChecked = true;
-      label.append(checkbox, document.createTextNode(value));
+      label.append(checkbox, document.createTextNode(labelFor(value)));
       options.append(label);
     }
     for (const button of menu.querySelectorAll("[data-action]")) {
@@ -430,16 +443,16 @@
   function card(entry) {
     const item = document.createElement("article");
     item.append(
-      element("p", `${entry.source} · ${entry.kind} · ${entry.category}`, "tag"),
+      element("p", [sourceLabels[entry.source] || entry.source, entry.format].filter(Boolean).join(" · "), "tag"),
       element("h2", entry.title),
     );
-    const preview = entry.thumbnail ? [entry.thumbnail, `Preview of ${entry.title}`,
-      entry.thumbnailCaption || (entry.format === "DXF" ? "Simplified drawing · lines only; curves and labels omitted" :
-      entry.format === "SVG" ? "Original SVG drawing" : "Generated from the exact archived mesh · fixed view")] :
-      entry.sourceImage ? [entry.sourceImage, `Source-page image of ${entry.title}`,
-        `Source image · ${entry.imageCredit} · illustrative; file revision not verified`] :
-      entry.projectImage ? [entry.projectImage, `Bundle reference for ${entry.title}`,
-        `Bundle reference: ${entry.projectImageName} · not an exact preview of this file`] : previews[entry.title];
+    const thumbnailLabel = entry.thumbnailKind === "source" ? "Project image" :
+      entry.format === "PDF" ? "First page" : entry.format === "DXF" ? "Simplified drawing" :
+      entry.thumbnailKind === "embedded" ? "Image from the file" : "File preview";
+    const preview = entry.thumbnail ? [entry.thumbnail, `${thumbnailLabel} of ${entry.title}`, thumbnailLabel] :
+      entry.sourceImage ? [entry.sourceImage, `Project image of ${entry.title}`, "Project image"] :
+      entry.projectImage ? [entry.projectImage, `Preview of a related file: ${entry.projectImageName}`, "Related file preview"] :
+      previews[entry.title];
     if (preview) {
       const [url, alt, credit] = preview;
       const figure = document.createElement("figure");
@@ -448,13 +461,7 @@
       image.loading = "lazy";
       image.decoding = "async";
       image.referrerPolicy = "no-referrer";
-      image.addEventListener("error", () => {
-        if (entry.sourceImage && !entry.thumbnail) {
-          figure.replaceChildren(element("figcaption", "Source image unavailable; open the original page to view its photos."));
-        } else {
-          figure.remove();
-        }
-      }, { once: true });
+      image.addEventListener("error", () => figure.remove(), { once: true });
       image.src = url;
       const caption = element("figcaption", credit);
       if (entry.thumbnailKind === "source" || ((entry.sourceImage || entry.projectImage) && !entry.thumbnail)) {
@@ -462,26 +469,18 @@
         source.href = entry.thumbnailKind === "source" || entry.sourceImage ? entry.imageSourceUrl || entry.url : entry.projectImageSource;
         source.target = "_blank";
         source.rel = "noopener noreferrer";
+        const creditName = (entry.imageCredit || "").replace(/^Salvage Garden (?:public Notion.*|project photo)$/, "Salvage Garden");
+        if (creditName && creditName !== "Owner hidden in public listing") {
+          source.textContent = sourceLabels[creditName] || creditName;
+        }
+        source.setAttribute("aria-label", `Image source: ${source.textContent}`);
         caption.append(document.createTextNode(" · "), source);
       }
       figure.append(image, caption);
       item.append(figure);
     }
-    item.append(element("p", entry.description));
-    if (entry.thumbnailPending && !preview) item.append(element("p", "Thumbnail generated; awaiting asset publication.", "note"));
-    if (entry.imageNote && !entry.thumbnail && !entry.projectImage) item.append(element("p", entry.imageNote, "note"));
-    if (entry.status) item.append(element("p", entry.status, "note"));
-    const metadata = document.createElement("dl");
-    const fields = [["Format", entry.format], ["Size", entry.size], ["Revision", entry.version], ["Date", entry.date],
-      ["Publisher / owner", entry.publisher], ["Source folder", entry.location], ["Parent bundle", entry.bundle]];
-    for (const [label, value] of fields) {
-      if (value || entry.kind !== "Collection or folder" && ["Format", "Revision", "Date", "Publisher / owner"].includes(label)) {
-        metadata.append(element("dt", label), element("dd", value || "Not verified"));
-      }
-    }
-    if (metadata.children.length) item.append(metadata);
-    const label = { "Individual file": "Open original file", "Model or download page": "Open model / downloads",
-      "Collection or folder": "Browse source", "Archive bundle": "Download original ZIP",
+    const label = { "Individual file": "Open original file", "Model or download page": "Open design page",
+      "Collection or folder": "Open collection", "Archive bundle": "Download ZIP",
       "Archive member": "Download parent ZIP" }[entry.kind];
     const link = element("a", label);
     link.href = entry.url;
@@ -492,11 +491,10 @@
     actions.append(link);
     if (entry.hosted) {
       if (["3MF", "STEP", "FCStd", "FCSTD", "DAE"].includes(entry.format)) {
-        const viewer = element("a", "Open external 3D viewer");
+        const viewer = element("a", "Preview in another 3D viewer");
         viewer.href = `https://3dviewer.net/#model=${entry.hosted}`;
         viewer.target = "_blank";
         viewer.rel = "noopener noreferrer";
-        viewer.title = "Uses the external Online 3D Viewer; this file has not been verified there.";
         actions.append(viewer);
       }
     }
@@ -540,16 +538,17 @@
     const matches = sortedEntries.filter(entry => {
       const searchable = normalize(["title", "description", "source", "category", "kind",
         "format", "version", "date", "publisher", "location", "bundle"]
-        .map(key => entry[key] || "").join(" "));
+        .map(key => entry[key] || "").concat(sourceLabels[entry.source] || "", kindLabels[entry.kind] || "").join(" "));
       return terms.every(term => searchable.includes(term)) &&
         selected.every(([key, values]) => values.has(filterValue(entry, key)));
     });
-    count.textContent = `${matches.length} of ${entries.length} entries`;
+    count.textContent = `${matches.length} of ${entries.length} results`;
     results.replaceChildren(...matches.map(card));
     if (!matches.length) {
-      const message = element("p", "No matches in the indexed entries. Try fewer words or clear the filters. ");
-      const coverageLink = element("a", "Check source coverage before ruling out a file.");
+      const message = element("p", "No matches. Try a shorter search or clear the filters. ");
+      const coverageLink = element("a", "About this index");
       coverageLink.href = "#coverage";
+      coverageLink.addEventListener("click", () => { document.getElementById("coverage").open = true; });
       message.append(coverageLink);
       results.append(message);
     }
@@ -564,7 +563,9 @@
   const themeToggle = document.getElementById("theme-toggle");
   function updateThemeToggle() {
     applyTheme();
-    themeToggle.setAttribute("aria-pressed", String(document.documentElement.dataset.theme === "dark"));
+    const dark = document.documentElement.dataset.theme === "dark";
+    themeToggle.setAttribute("aria-pressed", String(dark));
+    themeToggle.title = dark ? "Switch to light mode" : "Switch to dark mode";
   }
   themeToggle.addEventListener("click", () => {
     themePreference = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -827,11 +828,11 @@
       canvas.hidden = false;
       viewControls.hidden = false;
       viewer.draw();
-      const faces = vertices.length / 18;
-      stlStatus.textContent = `${faces.toLocaleString()} ${faces === 1 ? "triangle" : "triangles"}. Drag the model or use the view buttons.`;
-    } catch (error) {
+      stlStatus.textContent = "Drag the model to turn it, or use the buttons.";
+    } catch {
       if (!request.signal.aborted) {
-        stlStatus.textContent = `${error instanceof TypeError ? "Could not fetch the STL from its source." : error.message} You can also choose a downloaded STL.`;
+        stlStatus.textContent = stlSource.hidden ? "We couldn’t open this file. Try another STL." :
+          "We couldn’t open this 3D preview. Try opening the original file.";
       }
     } finally {
       if (currentRequest === request) {
@@ -852,8 +853,8 @@
     }
     stlTitle.textContent = entry?.title ?? "STL preview";
     stlStatus.textContent = entry && !entry.stl
-      ? "Open the original file in a new tab, download it, then return here and choose the downloaded STL. The file stays on your device."
-      : "Choose a binary or ASCII STL (up to 12 MiB). Local files are not uploaded.";
+      ? "Download the STL from the original page, then choose it here."
+      : "Choose an STL file from your device.";
     stlDialog.showModal();
     if (entry?.stl) void loadStl(entry.title, signal => fetchStl(entry.stl, signal), entry.format);
   }
