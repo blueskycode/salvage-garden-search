@@ -56,7 +56,6 @@
   .search-row label { grid-column: 1 / -1; font-weight: 650; }
   .search-row button[type="submit"] { color: var(--surface); background: var(--accent); border-color: var(--accent); font-weight: 650; }
   #query { min-width: 0; }
-  #filters > summary { min-height: 44px; padding-block: .5rem; }
   .controls { display: flex; gap: .75rem; flex-wrap: wrap; }
   .controls > .filter { flex: 1 1 11rem; min-width: 0; position: relative; margin: 0; }
   .filter > summary { min-height: 44px; padding: .5rem .65rem; border: 1px solid var(--control-border); border-radius: .45rem; background: var(--surface); cursor: pointer; }
@@ -120,6 +119,11 @@
   a { color: var(--link); text-underline-offset: .2em; font-weight: 650; }
   details { margin-block: 1rem; }
   summary { cursor: pointer; font-weight: 650; }
+  .disclosure { padding-inline: .75rem; border: 1px solid transparent; border-radius: .75rem; }
+  .disclosure > summary { min-height: 44px; padding-block: .5rem; }
+  .disclosure[open] { background: var(--surface); border-color: var(--border); }
+  .disclosure[open] > summary { border-bottom: 1px solid var(--border); }
+  .disclosure[open] > :last-child { margin-block-end: .75rem; }
 </style>
 </head>
 <body>
@@ -149,7 +153,7 @@
       <button type="submit">Search</button>
       <button type="reset">Clear</button>
     </div>
-    <details id="filters">
+    <details id="filters" class="disclosure">
       <summary>Filters <span id="active-filters" class="filter-selection"></span></summary>
       <p class="note">Leave a filter unchecked to include everything in it.</p>
       <div class="controls">
@@ -181,14 +185,14 @@
     </details>
   </form>
   <p class="note">Search results are ordered by relevance. With no search terms, results are listed A–Z.</p>
-  <details id="coverage">
-    <summary>Feedback and about</summary>
+  <details id="coverage" class="disclosure">
+    <summary>Feedback and About</summary>
     <p><a href="https://forms.gle/WNir5JFYT2GXbGHs8" target="_blank" rel="noopener noreferrer">Send feedback</a></p>
     <p>Search 366 files and design links from public sources such as the <a href="https://salvagegarden.notion.site/Assistive-Tech-21fd423c244c807c9642c6efc41259f4" target="_blank" rel="noopener noreferrer">Salvage Garden catalogue</a>, <a href="https://drive.google.com/drive/folders/1FDHkJ5J0xeM-DsWTQR5IANXefQMGFSET" target="_blank" rel="noopener noreferrer">Google Drive</a>, and <a href="https://www.printables.com/@SaadCaffeine/collections/451391" target="_blank" rel="noopener noreferrer">Printables</a>. Some designs and downloads may be missing.</p>
     <p>Images may show a file, a related part, or the finished design. Open the original page for downloads or instructions.</p>
     <p>Dates come from the source when available. A publisher is the account or group credited by the source, which may not own the design.</p>
     <p><button type="button" id="local-preview">Preview a local STL</button></p>
-    <p class="note">Site version: <code id="site-version">ae1c8369b0dd</code></p>
+    <p class="note">Site version: <code id="site-version">48812835ebb6</code></p>
   </details>
   <p id="count" role="status" aria-live="polite" tabindex="-1"></p>
   <div id="results"></div>
@@ -616,7 +620,7 @@
     results.replaceChildren(...matches.map(({ entry }) => card(entry)));
     if (!matches.length) {
       const message = element("p", "No matches. Try a shorter search or clear the filters. ");
-      const coverageLink = element("a", "Feedback and about");
+      const coverageLink = element("a", "Feedback and About");
       coverageLink.href = "#coverage";
       coverageLink.addEventListener("click", () => { document.getElementById("coverage").open = true; });
       message.append(coverageLink);
