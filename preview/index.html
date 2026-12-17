@@ -187,7 +187,7 @@
     <p>Search 366 files and design links from public sources such as the <a href="https://salvagegarden.notion.site/Assistive-Tech-21fd423c244c807c9642c6efc41259f4" target="_blank" rel="noopener noreferrer">Salvage Garden catalogue</a>, <a href="https://drive.google.com/drive/folders/1FDHkJ5J0xeM-DsWTQR5IANXefQMGFSET" target="_blank" rel="noopener noreferrer">Google Drive</a>, and <a href="https://www.printables.com/@SaadCaffeine/collections/451391" target="_blank" rel="noopener noreferrer">Printables</a>. Some designs and downloads may be missing.</p>
     <p>Images may show a file, a related part, or the finished design. Open the original page for downloads or instructions.</p>
     <p>Dates come from the source when available. A publisher is the account or group credited by the source, which may not own the design.</p>
-    <p class="note">Site version: <code id="site-version">9e29a1fe8663</code></p>
+    <p class="note">Site version: <code id="site-version">cb6b49b974fc</code></p>
   </details>
   <p id="count" role="status" aria-live="polite" tabindex="-1"></p>
   <div id="results"></div>
@@ -200,8 +200,9 @@
     <button type="button" id="close-preview" aria-label="Close preview" title="Close preview" autofocus>×</button>
   </div>
   <a id="preview-source" target="_blank" rel="noopener noreferrer" hidden></a>
+  <p id="stl-file-help" class="note" hidden></p>
   <label for="stl-file">Choose an STL from your device
-    <input id="stl-file" type="file" accept=".stl,model/stl,application/sla">
+    <input id="stl-file" type="file" accept=".stl,model/stl,application/sla" aria-describedby="stl-file-help">
   </label>
   <p id="stl-status" role="status"></p>
   <canvas id="stl-canvas" aria-label="3D model preview" role="img" hidden></canvas>
@@ -555,7 +556,7 @@
       actions.append(bundleLink);
     }
     if (entry.stl || (entry.format || "").toUpperCase().split(/\s*[,/]\s*/).includes("STL")) {
-      const label = entry.stl ? "Preview in 3D" : "Preview a downloaded STL";
+      const label = entry.stl ? "Preview in 3D" : "Preview your STL";
       const open = element("button", label);
       open.type = "button";
       open.setAttribute("aria-label", `${label}: ${entry.title}`);
@@ -663,6 +664,7 @@
   const stlTitle = document.getElementById("stl-title");
   const stlStatus = document.getElementById("stl-status");
   const stlInput = document.getElementById("stl-file");
+  const stlFileHelp = document.getElementById("stl-file-help");
   const stlSource = document.getElementById("preview-source");
   const canvas = document.getElementById("stl-canvas");
   const viewControls = document.getElementById("stl-controls");
@@ -925,10 +927,15 @@
       stlSource.setAttribute("aria-label", `${sourceLabel}: ${entry.title} (opens in a new tab)`);
     }
     stlTitle.textContent = entry?.title ?? "STL preview";
-    stlStatus.textContent = entry && !entry.stl
-      ? (entry.bundle ? "Download the ZIP, extract the STL, then choose it here." :
-        "Download an STL from the original page, then choose it here. It stays on your device.")
-      : "Choose an STL file from your device.";
+    stlStatus.textContent = "";
+    stlFileHelp.textContent = entry?.stl ? "" : "The file stays on your device.";
+    if (entry && !entry.stl) {
+      const instructions = entry.bundle
+        ? "Download the ZIP from the original page, then extract and choose the STL."
+        : "Download the STL from the original page, then choose it here.";
+      stlFileHelp.textContent = `${instructions} ${stlFileHelp.textContent}`;
+    }
+    stlFileHelp.hidden = !stlFileHelp.textContent;
     stlDialog.showModal();
     if (entry?.stl) void loadStl(entry.title, signal => fetchStl(entry.stl, signal), entry.previewFormat || entry.format);
   }
