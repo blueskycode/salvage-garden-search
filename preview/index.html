@@ -180,14 +180,14 @@
       </div>
     </details>
   </form>
-  <p class="note">Results are listed A–Z.</p>
+  <p class="note">Search results are ordered by relevance. With no search terms, results are listed A–Z.</p>
   <p><button type="button" id="local-preview">Preview a local STL</button></p>
   <details id="coverage">
     <summary>About this index</summary>
     <p>Search 366 files and design links from public sources such as the <a href="https://salvagegarden.notion.site/Assistive-Tech-21fd423c244c807c9642c6efc41259f4" target="_blank" rel="noopener noreferrer">Salvage Garden catalogue</a>, <a href="https://drive.google.com/drive/folders/1FDHkJ5J0xeM-DsWTQR5IANXefQMGFSET" target="_blank" rel="noopener noreferrer">Google Drive</a>, and <a href="https://www.printables.com/@SaadCaffeine/collections/451391" target="_blank" rel="noopener noreferrer">Printables</a>. Some designs and downloads may be missing.</p>
     <p>Images may show a file, a related part, or the finished design. Open the original page for downloads or instructions.</p>
     <p>Dates come from the source when available. A publisher is the account or group credited by the source, which may not own the design.</p>
-    <p class="note">Site version: <code id="site-version">e7f7e3ad9621</code></p>
+    <p class="note">Site version: <code id="site-version">9e29a1fe8663</code></p>
   </details>
   <p id="count" role="status" aria-live="polite" tabindex="-1"></p>
   <div id="results"></div>
@@ -573,9 +573,27 @@
   const titleOrder = new Intl.Collator("en", { sensitivity: "base", numeric: true });
   const sortedEntries = [...entries].sort((left, right) => titleOrder.compare(left.title, right.title) ||
     titleOrder.compare(left.source, right.source));
+  const searchIndex = sortedEntries.map(entry => {
+    const title = normalize(entry.title);
+    const searchable = normalize(["title", "description", "source", "category", "kind",
+      "format", "version", "date", "publisher", "location", "bundle"]
+      .map(key => entry[key] || "").concat(sourceLabels[entry.source] || "", kindLabels[entry.kind] || "").join(" "));
+    return { entry, title, searchable, titleWords: title.split(" "), words: searchable.split(" ") };
+  });
+
+  function searchRank(item, phrase, terms) {
+    if (!phrase || ` ${item.title} `.includes(` ${phrase} `)) return 0;
+    if (terms.every(term => item.titleWords.includes(term))) return 1;
+    if (terms.every(term => item.words.includes(term))) return 2;
+    if (terms.every(term => item.titleWords.some(word => word.startsWith(term)))) return 3;
+    if (terms.every(term => item.words.some(word => word.startsWith(term)))) return 4;
+    if (terms.every(term => item.title.includes(term))) return 5;
+    return 6;
+  }
 
   function render() {
-    const terms = normalize(query.value).split(/\s+/).filter(Boolean);
+    const phrase = normalize(query.value);
+    const terms = phrase ? phrase.split(" ") : [];
     let activeCount = 0;
     const selected = filters.map(([key, menu]) => {
       const checkboxes = [...menu.querySelectorAll('input[type="checkbox"]')];
@@ -587,15 +605,13 @@
       return [key, values];
     });
     activeFilters.textContent = activeCount ? `(${activeCount} active)` : "";
-    const matches = sortedEntries.filter(entry => {
-      const searchable = normalize(["title", "description", "source", "category", "kind",
-        "format", "version", "date", "publisher", "location", "bundle"]
-        .map(key => entry[key] || "").concat(sourceLabels[entry.source] || "", kindLabels[entry.kind] || "").join(" "));
-      return terms.every(term => searchable.includes(term)) &&
-        selected.every(([key, values]) => !values.size || values.has(filterValue(entry, key)));
-    });
+    const matches = searchIndex
+      .filter(({ entry, searchable }) => terms.every(term => searchable.includes(term)) &&
+        selected.every(([key, values]) => !values.size || values.has(filterValue(entry, key))))
+      .map(item => ({ entry: item.entry, rank: searchRank(item, phrase, terms) }))
+      .sort((left, right) => left.rank - right.rank);
     count.textContent = `${matches.length} of ${entries.length} results`;
-    results.replaceChildren(...matches.map(card));
+    results.replaceChildren(...matches.map(({ entry }) => card(entry)));
     if (!matches.length) {
       const message = element("p", "No matches. Try a shorter search or clear the filters. ");
       const coverageLink = element("a", "About this index");
