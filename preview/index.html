@@ -182,12 +182,13 @@
   </form>
   <p class="note">Search results are ordered by relevance. With no search terms, results are listed A–Z.</p>
   <details id="coverage">
-    <summary>About this index</summary>
+    <summary>Feedback and about</summary>
+    <p><a href="https://forms.gle/WNir5JFYT2GXbGHs8" target="_blank" rel="noopener noreferrer">Send feedback</a></p>
     <p>Search 366 files and design links from public sources such as the <a href="https://salvagegarden.notion.site/Assistive-Tech-21fd423c244c807c9642c6efc41259f4" target="_blank" rel="noopener noreferrer">Salvage Garden catalogue</a>, <a href="https://drive.google.com/drive/folders/1FDHkJ5J0xeM-DsWTQR5IANXefQMGFSET" target="_blank" rel="noopener noreferrer">Google Drive</a>, and <a href="https://www.printables.com/@SaadCaffeine/collections/451391" target="_blank" rel="noopener noreferrer">Printables</a>. Some designs and downloads may be missing.</p>
     <p>Images may show a file, a related part, or the finished design. Open the original page for downloads or instructions.</p>
     <p>Dates come from the source when available. A publisher is the account or group credited by the source, which may not own the design.</p>
     <p><button type="button" id="local-preview">Preview a local STL</button></p>
-    <p class="note">Site version: <code id="site-version">bc6f2d3625e3</code></p>
+    <p class="note">Site version: <code id="site-version">ae1c8369b0dd</code></p>
   </details>
   <p id="count" role="status" aria-live="polite" tabindex="-1"></p>
   <div id="results"></div>
@@ -615,7 +616,7 @@
     results.replaceChildren(...matches.map(({ entry }) => card(entry)));
     if (!matches.length) {
       const message = element("p", "No matches. Try a shorter search or clear the filters. ");
-      const coverageLink = element("a", "About this index");
+      const coverageLink = element("a", "Feedback and about");
       coverageLink.href = "#coverage";
       coverageLink.addEventListener("click", () => { document.getElementById("coverage").open = true; });
       message.append(coverageLink);
