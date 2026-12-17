@@ -52,9 +52,12 @@
   .eyebrow { color: #d5efb9; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; font-size: .8rem; }
   h1 { font-size: clamp(2rem, 6vw, 3.5rem); line-height: 1.1; margin: .35rem 0 .65rem; }
   main { padding-block: 1.5rem 3rem; }
-  .controls { display: flex; align-items: end; gap: .75rem; flex-wrap: wrap; }
-  .controls > label { flex: 1 1 11rem; min-width: 0; font-weight: 650; }
-  .controls > label:first-child { flex: 2 1 19rem; }
+  .search-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .35rem .5rem; }
+  .search-row label { grid-column: 1 / -1; font-weight: 650; }
+  .search-row button[type="submit"] { color: var(--surface); background: var(--accent); border-color: var(--accent); font-weight: 650; }
+  #query { min-width: 0; }
+  #filters > summary { min-height: 44px; padding-block: .5rem; }
+  .controls { display: flex; gap: .75rem; flex-wrap: wrap; }
   .controls > .filter { flex: 1 1 11rem; min-width: 0; position: relative; margin: 0; }
   .filter > summary { min-height: 44px; padding: .5rem .65rem; border: 1px solid var(--control-border); border-radius: .45rem; background: var(--surface); cursor: pointer; }
   .filter-selection { font-size: .8rem; font-weight: 400; }
@@ -140,45 +143,53 @@
 </header>
 <main class="wrap">
   <form id="search-form" role="search" aria-label="Search designs and files">
-    <div class="controls">
-      <label for="query">Search <input id="query" type="search" placeholder="e.g. pen holder, STL, v1.0, Tampines"></label>
-      <details id="source" class="filter"><summary>Source <span class="filter-selection"></span></summary>
-        <fieldset class="filter-panel"><legend>Sources</legend>
-          <div class="filter-actions"><button type="button" data-action="none">Clear all</button></div>
-          <div class="filter-options"></div>
-        </fieldset>
-      </details>
-      <details id="category" class="filter"><summary>Category <span class="filter-selection"></span></summary>
-        <fieldset class="filter-panel"><legend>Categories</legend>
-          <div class="filter-actions"><button type="button" data-action="none">Clear all</button></div>
-          <div class="filter-options"></div>
-        </fieldset>
-      </details>
-      <details id="kind" class="filter"><summary>Entry type <span class="filter-selection"></span></summary>
-        <fieldset class="filter-panel"><legend>Entry types</legend>
-          <div class="filter-actions"><button type="button" data-action="none">Clear all</button></div>
-          <div class="filter-options"></div>
-        </fieldset>
-      </details>
-      <details id="format" class="filter"><summary>File type <span class="filter-selection"></span></summary>
-        <fieldset class="filter-panel"><legend>File types</legend>
-          <div class="filter-actions"><button type="button" data-action="none">Clear all</button></div>
-          <div class="filter-options"></div>
-        </fieldset>
-      </details>
+    <div class="search-row">
+      <label for="query">Search</label>
+      <input id="query" type="search" enterkeyhint="search" placeholder="e.g. pen holder, STL, v1.0, Tampines">
+      <button type="submit">Search</button>
       <button type="reset">Clear</button>
     </div>
+    <details id="filters">
+      <summary>Filters <span id="active-filters" class="filter-selection"></span></summary>
+      <p class="note">Leave a filter unchecked to include everything in it.</p>
+      <div class="controls">
+        <details id="source" class="filter"><summary>Source <span class="filter-selection"></span></summary>
+          <fieldset class="filter-panel"><legend>Sources</legend>
+            <div class="filter-actions"><button type="button" data-action="none">Clear all</button></div>
+            <div class="filter-options"></div>
+          </fieldset>
+        </details>
+        <details id="category" class="filter"><summary>Category <span class="filter-selection"></span></summary>
+          <fieldset class="filter-panel"><legend>Categories</legend>
+            <div class="filter-actions"><button type="button" data-action="none">Clear all</button></div>
+            <div class="filter-options"></div>
+          </fieldset>
+        </details>
+        <details id="kind" class="filter"><summary>Entry type <span class="filter-selection"></span></summary>
+          <fieldset class="filter-panel"><legend>Entry types</legend>
+            <div class="filter-actions"><button type="button" data-action="none">Clear all</button></div>
+            <div class="filter-options"></div>
+          </fieldset>
+        </details>
+        <details id="format" class="filter"><summary>File type <span class="filter-selection"></span></summary>
+          <fieldset class="filter-panel"><legend>File types</legend>
+            <div class="filter-actions"><button type="button" data-action="none">Clear all</button></div>
+            <div class="filter-options"></div>
+          </fieldset>
+        </details>
+      </div>
+    </details>
   </form>
-  <p class="note">Results are listed A–Z. Leave a filter unchecked to include everything in it.</p>
+  <p class="note">Results are listed A–Z.</p>
   <p><button type="button" id="local-preview">Preview a local STL</button></p>
   <details id="coverage">
     <summary>About this index</summary>
     <p>Search 366 files and design links from public sources such as the <a href="https://salvagegarden.notion.site/Assistive-Tech-21fd423c244c807c9642c6efc41259f4" target="_blank" rel="noopener noreferrer">Salvage Garden catalogue</a>, <a href="https://drive.google.com/drive/folders/1FDHkJ5J0xeM-DsWTQR5IANXefQMGFSET" target="_blank" rel="noopener noreferrer">Google Drive</a>, and <a href="https://www.printables.com/@SaadCaffeine/collections/451391" target="_blank" rel="noopener noreferrer">Printables</a>. Some designs and downloads may be missing.</p>
     <p>Images may show a file, a related part, or the finished design. Open the original page for downloads or instructions.</p>
     <p>Dates come from the source when available. A publisher is the account or group credited by the source, which may not own the design.</p>
-    <p class="note">Site version: <code id="site-version">ce64c4219d8b</code></p>
+    <p class="note">Site version: <code id="site-version">e7f7e3ad9621</code></p>
   </details>
-  <p id="count" role="status" aria-live="polite"></p>
+  <p id="count" role="status" aria-live="polite" tabindex="-1"></p>
   <div id="results"></div>
   <noscript><p>Enable JavaScript to search this index. You can still open the <a href="https://drive.google.com/drive/folders/13-TarH5oE9sCWtL-NTtmr14S-QLqpbqT" target="_blank" rel="noopener noreferrer">design upload folder</a> and the <a href="https://www.printables.com/@SaadCaffeine/collections/451391" target="_blank" rel="noopener noreferrer">Printables collection</a>.</p></noscript>
 </main>
@@ -413,6 +424,8 @@
     category: { Unclassified: "No category listed" },
     format: { "Not specified": "No file type listed" },
   };
+  const filterSection = document.getElementById("filters");
+  const activeFilters = document.getElementById("active-filters");
   const filters = ["source", "category", "kind", "format"].map(key => [key, document.getElementById(key)]);
   function filterValue(entry, key) {
     return key === "format" ? (entry.format ? entry.format.toUpperCase() : "Not specified") : entry[key];
@@ -563,13 +576,17 @@
 
   function render() {
     const terms = normalize(query.value).split(/\s+/).filter(Boolean);
+    let activeCount = 0;
     const selected = filters.map(([key, menu]) => {
       const checkboxes = [...menu.querySelectorAll('input[type="checkbox"]')];
       const values = new Set(checkboxes.filter(input => input.checked).map(input => input.value));
-      menu.querySelector(".filter-selection").textContent = !values.size || values.size === checkboxes.length
-        ? "(All)" : `(${values.size} of ${checkboxes.length})`;
+      const isActive = values.size > 0 && values.size < checkboxes.length;
+      if (isActive) activeCount++;
+      menu.querySelector(".filter-selection").textContent = isActive
+        ? `(${values.size} of ${checkboxes.length})` : "(All)";
       return [key, values];
     });
+    activeFilters.textContent = activeCount ? `(${activeCount} active)` : "";
     const matches = sortedEntries.filter(entry => {
       const searchable = normalize(["title", "description", "source", "category", "kind",
         "format", "version", "date", "publisher", "location", "bundle"]
@@ -589,8 +606,13 @@
     }
   }
   form.addEventListener("input", render);
-  form.addEventListener("submit", event => event.preventDefault());
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    render();
+    count.focus();
+  });
   form.addEventListener("reset", () => {
+    filterSection.open = false;
     for (const [, menu] of filters) menu.open = false;
     setTimeout(render, 0);
   });
