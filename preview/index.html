@@ -16,6 +16,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Salvage Garden Search — Find assistive device designs">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400..700&amp;family=Rowdies:wght@700&amp;display=swap">
 <script data-goatcounter="https://salvage-garden-search.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <script>
   const systemTheme = matchMedia("(prefers-color-scheme: dark)");
@@ -29,29 +30,33 @@
 </script>
 <style>
   :root {
-    color-scheme: light; font: 100%/1.55 system-ui, sans-serif;
-    --page: #f4f7f2; --surface: #fff; --text: #192b23; --muted: #40594c;
-    --border: #cbd8cf; --control-border: #788c80; --link: #1b6346; --focus: #236849; --accent: #176450;
+    color-scheme: light; font: 100%/1.55 "Roboto Condensed", system-ui, sans-serif;
+    --brand-purple: #3e2560; --brand-indigo: #403a8f; --brand-pink: #f3a3c7; --brand-yellow: #ffd23f;
+    --brand-paper: #f4f7f6;
+    --page: var(--brand-paper); --surface: #fff; --text: #3c3c3c; --muted: #545168;
+    --border: #ddd7e7; --control-border: #81738f; --link: var(--brand-indigo); --focus: var(--brand-purple); --accent: var(--brand-indigo);
+    --media-background: #f1edf7;
     color: var(--text); background: var(--page);
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --page: #111b16; --surface: #1b2a22; --text: #edf5ed; --muted: #b8cfc0;
-    --border: #40584a; --control-border: #779183; --link: #9de0bb; --focus: #a4dfb8; --accent: #82c9a6;
+    --page: #1d1628; --surface: #2d3047; --text: var(--brand-paper); --muted: #cec5dc;
+    --border: #524762; --control-border: #a194b4; --link: var(--brand-pink); --focus: var(--brand-yellow); --accent: var(--brand-pink);
+    --media-background: #3b344d;
   }
   * { box-sizing: border-box; }
   body { margin: 0; }
   .wrap { max-width: 74rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 3rem); }
-  header { background: #14382c; color: #fff; padding-block: 2.5rem; }
+  header { background: var(--brand-purple); color: var(--brand-paper); padding-block: clamp(1.5rem, 4vw, 2.5rem); border-bottom: .25rem solid var(--brand-pink); }
   header p { max-width: 62ch; margin-block: .4rem 0; }
-  .header-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: .5rem; }
-  #theme-toggle { width: 44px; height: 44px; padding: 0; color: #fff; background: transparent; border-color: #a4c0b3; border-radius: 50%; }
+  .header-branding { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .85rem; }
+  .brand-wordmark { display: block; width: clamp(10.5rem, 24vw, 12.75rem); height: auto; padding: .75rem; background: var(--brand-paper); border-radius: .5rem; }
+  #theme-toggle { flex: 0 0 44px; width: 44px; height: 44px; padding: 0; color: var(--brand-paper); background: transparent; border-color: var(--brand-pink); border-radius: 50%; }
   #theme-toggle svg { display: block; width: 1.15rem; height: 1.15rem; margin: auto; }
   #theme-toggle .sun, #theme-toggle[aria-pressed="true"] .moon { display: none; }
   #theme-toggle[aria-pressed="true"] .sun { display: block; }
-  #theme-toggle:focus-visible { outline-color: #d5efb9; }
-  .eyebrow { color: #d5efb9; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; font-size: .8rem; }
-  h1 { font-size: clamp(2rem, 6vw, 3.5rem); line-height: 1.1; margin: .35rem 0 .65rem; }
+  header :focus-visible { outline-color: var(--brand-yellow); }
+  h1 { font-family: "Rowdies", system-ui, sans-serif; font-size: clamp(2rem, 6vw, 3.5rem); line-height: 1.1; margin: .35rem 0 .65rem; }
   main { padding-block: 1.5rem 3rem; }
   .search-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .35rem .5rem; }
   .search-row label { grid-column: 1 / -1; font-weight: 650; }
@@ -61,7 +66,7 @@
   .controls > .filter { flex: 1 1 11rem; min-width: 0; position: relative; margin: 0; }
   .filter > summary { min-height: 44px; padding: .5rem .65rem; border: 1px solid var(--control-border); border-radius: .45rem; background: var(--surface); cursor: pointer; }
   .filter-selection { font-size: .8rem; font-weight: 400; }
-  .filter-panel { position: absolute; z-index: 5; width: 100%; min-width: 0; max-height: min(26rem, 60vh); overflow: auto; margin: .3rem 0 0; padding: .65rem; border: 1px solid var(--control-border); border-radius: .45rem; background: var(--surface); box-shadow: 0 .4rem 1rem #14382c26; }
+  .filter-panel { position: absolute; z-index: 5; width: 100%; min-width: 0; max-height: min(26rem, 60vh); overflow: auto; margin: .3rem 0 0; padding: .65rem; border: 1px solid var(--control-border); border-radius: .45rem; background: var(--surface); box-shadow: 0 .4rem 1rem #3e256026; }
   .filter-panel legend { font-weight: 700; padding-inline: .2rem; }
   .filter-actions { display: flex; flex-wrap: wrap; gap: .4rem; padding-bottom: .4rem; }
   .filter-actions button { flex: 1 1 auto; padding: .35rem; font-size: .85rem; }
@@ -81,7 +86,7 @@
   article h2 { font-size: 1.16rem; line-height: 1.3; margin: .4rem 0; }
   article p { margin: .45rem 0; }
   figure { margin: .75rem 0; }
-  figure img { display: block; width: 100%; height: 10rem; object-fit: contain; background: #eef3ee; border-radius: .4rem; }
+  figure img { display: block; width: 100%; height: 10rem; object-fit: contain; background: var(--media-background); border-radius: .4rem; }
   figcaption { font-size: .8rem; margin-top: .25rem; }
   figcaption, .tag, .note { color: var(--muted); }
   .tag { font-size: .82rem; font-weight: 700; }
@@ -91,14 +96,14 @@
   .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .9rem; }
   .actions button { width: auto; }
   dialog { width: min(44rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); border: 1px solid var(--control-border); border-radius: .8rem; padding: 1rem; color: inherit; background: var(--surface); }
-  dialog::backdrop { background: #12261dd0; }
+  dialog::backdrop { background: #21142ed0; }
   .dialog-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: .75rem; }
   dialog h2 { margin: 0; overflow-wrap: anywhere; }
   #close-preview { width: 44px; height: 44px; padding: 0; font-size: 1.55rem; line-height: 1; }
   #preview-source { display: inline-block; margin-top: .55rem; }
   #preview-source[hidden] { display: none; }
   dialog > label { display: block; margin-block: .75rem; }
-  #stl-canvas { display: block; width: 100%; height: clamp(12rem, 44vh, 25rem); background: #eef3ee; border-radius: .4rem; touch-action: none; cursor: grab; }
+  #stl-canvas { display: block; width: 100%; height: clamp(12rem, 44vh, 25rem); background: #f1edf7; border-radius: .4rem; touch-action: none; cursor: grab; }
   #stl-controls { margin-top: .65rem; }
   #stl-canvas[hidden], #stl-controls[hidden] { display: none; }
   #stl-status { overflow-wrap: anywhere; }
@@ -131,9 +136,8 @@
 <aside class="wrap" aria-label="Deployment preview"><p><strong>Preview — not yet live.</strong> <a href="../">Open the live site</a></p></aside>
 <header>
   <div class="wrap">
-    <p class="eyebrow">Salvage Garden</p>
-    <div class="header-heading">
-      <h1 id="page-title" tabindex="-1">Design file index</h1>
+    <div class="header-branding">
+      <img class="brand-wordmark" src="https://blueskycode.github.io/salvage-garden-search/brand-wordmark.webp" alt="Salvage Garden Makerspace" width="360" height="86">
       <button type="button" id="theme-toggle" aria-label="Dark mode" aria-pressed="false" title="Switch to dark mode">
         <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M20.9 13.5A9 9 0 0 1 10.5 3.1a9 9 0 1 0 10.4 10.4Z"/>
@@ -143,6 +147,7 @@
         </svg>
       </button>
     </div>
+    <h1 id="page-title" tabindex="-1">Design file index</h1>
     <p>Find a filename, design, or collection.</p>
   </div>
 </header>
@@ -193,7 +198,7 @@
     <p>Images may show a file, a related part, or the finished design. Open the original page for downloads or instructions.</p>
     <p>Dates come from the source when available. A publisher is the account or group credited by the source, which may not own the design.</p>
     <p><button type="button" id="local-preview">Preview a local STL</button></p>
-    <p class="note">Site version: <code id="site-version">1cb221869e55</code></p>
+    <p class="note">Site version: <code id="site-version">af80d596e271</code></p>
   </details>
   <p id="count" role="status" aria-live="polite" tabindex="-1"></p>
   <div id="results"></div>
@@ -830,7 +835,7 @@
         void main() {
           vec3 n = normalize(lightNormal) * (gl_FrontFacing ? 1.0 : -1.0);
           float light = 0.38 + 0.62 * max(dot(n, normalize(vec3(-0.4, 0.6, 1.0))), 0.0);
-          gl_FragColor = vec4(vec3(0.25, 0.67, 0.50) * light, 1.0);
+          gl_FragColor = vec4(vec3(0.56, 0.43, 0.77) * light, 1.0);
         }`],
     ];
     for (const [type, source] of shaderSources) {
@@ -854,7 +859,7 @@
     const turn = gl.getUniformLocation(program, "turn");
     const scale = gl.getUniformLocation(program, "scale");
     gl.enable(gl.DEPTH_TEST);
-    gl.clearColor(.933, .953, .933, 1);
+    gl.clearColor(.945, .929, .969, 1);
     let count = 0;
     return {
       set(vertices) {
