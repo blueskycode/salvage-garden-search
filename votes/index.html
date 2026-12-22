@@ -80,6 +80,8 @@
     .issue-title { font-weight: 600; font-size: 1.1rem; margin: 0 0 6px; }
     .issue-desc { color: var(--muted); font-size: 0.95rem; margin: 0 0 8px; white-space: pre-wrap; }
     .issue-meta { font-size: 0.8rem; color: var(--muted); }
+    .issue-meta a { color: inherit; text-decoration: none; }
+    .issue-meta a:hover { text-decoration: underline; }
     #status { text-align: center; color: var(--muted); padding: 40px 0; }
   </style>
 </head>
@@ -103,43 +105,42 @@
     // =====================
 
     document.getElementById("form-link").href = GOOGLE_FORM_URL;
-    const votedItems = JSON.parse(localStorage.getItem("voted_issues") || "{}");
+    const votedItems = JSON.parse(localStorage.getItem("voted_gh_issues") || "{}");
 
     async function loadIssues() {
       const statusEl = document.getElementById("status");
       const listEl = document.getElementById("issues-list");
       try {
-        const res = await fetch(API_URL);
+        const res = await fetch(API_URL, { redirect: "follow" });
         const data = await res.json();
         statusEl.style.display = "none";
 
         if (!data.issues || data.issues.length === 0) {
           statusEl.style.display = "block";
-          statusEl.textContent = "No issues submitted yet. Click '+ Submit New Issue' to add the first one!";
+          statusEl.textContent = "No open issues yet. Click '+ Submit New Issue' to add the first one!";
           return;
         }
 
         listEl.innerHTML = "";
         data.issues.forEach(issue => {
-          const userVote = votedItems[issue.row];
+          const userVote = votedItems[issue.number];
           const card = document.createElement("div");
           card.className = "issue-card";
           card.innerHTML = `
             <div class="vote-box">
               <button class="vote-btn ${userVote === 'up' ? 'voted-up' : ''}" 
-                      onclick="castVote(${issue.row}, 'up', this)" 
+                      onclick="castVote(${issue.number}, 'up', this)" 
                       ${userVote ? 'disabled' : ''} title="Upvote">▲</button>
-              <span class="score" id="score-${issue.row}">${issue.score}</span>
+              <span class="score" id="score-${issue.number}">${issue.score}</span>
               <button class="vote-btn ${userVote === 'down' ? 'voted-down' : ''}" 
-                      onclick="castVote(${issue.row}, 'down', this)" 
+                      onclick="castVote(${issue.number}, 'down', this)" 
                       ${userVote ? 'disabled' : ''} title="Downvote">▼</button>
             </div>
             <div class="issue-content">
               <div class="issue-title">${escapeHtml(issue.title)}</div>
-              <div class="issue-desc">${escapeHtml(issue.description || "")}</div>
+              ${issue.description ? `<div class="issue-desc">${escapeHtml(issue.description)}</div>` : ""}
               <div class="issue-meta">
-                ${issue.githubIssue ? `GitHub #${issue.githubIssue} • ` : ""}
-                ▲ ${issue.upvotes} &nbsp; ▼ ${issue.downvotes}
+                <a href="${issue.url}" target="_blank" rel="noopener">GitHub #${issue.number}</a>
               </div>
             </div>
           `;
@@ -151,11 +152,11 @@
       }
     }
 
-    async function castVote(row, direction, btnEl) {
-      if (votedItems[row]) return;
+    async function castVote(number, direction, btnEl) {
+      if (votedItems[number]) return;
 
-      // Optimistic UI update so it feels instant
-      const scoreEl = document.getElementById(`score-${row}`);
+      // Optimistic UI update so clicks feel instant
+      const scoreEl = document.getElementById(`score-${number}`);
       const currentScore = Number(scoreEl.textContent);
       scoreEl.textContent = direction === "up" ? currentScore + 1 : currentScore - 1;
 
@@ -163,15 +164,14 @@
       voteBox.querySelectorAll("button").forEach(b => b.disabled = true);
       btnEl.classList.add(direction === "up" ? "voted-up" : "voted-down");
 
-      votedItems[row] = direction;
-      localStorage.setItem("voted_issues", JSON.stringify(votedItems));
+      votedItems[number] = direction;
+      localStorage.setItem("voted_gh_issues", JSON.stringify(votedItems));
 
       try {
-        // Send as text/plain to bypass Google Apps Script CORS preflight restrictions
         await fetch(API_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ row, direction })
+          body: JSON.stringify({ number, direction })
         });
       } catch (err) {
         console.error("Vote sync failed:", err);
@@ -190,3 +190,4 @@
   </script>
 </body>
 </html>
+
