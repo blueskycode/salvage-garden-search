@@ -1,0 +1,86 @@
+/**
+ * Google Apps Script Serverless Proxy & Private Reporter Log
+ *
+ * Setup:
+ * 1. Open your restricted Google Sheet -> Extensions > Apps Script.
+ * 2. Paste this code into Code.gs and fill in GITHUB_OWNER and GITHUB_TOKEN.
+ * 3. Click Save, then Deploy > New deployment (or Manage deployments > Edit > New version).
+ *    - Execute as: Me
+ *    - Who has access: Anyone
+ * 4. Copy the resulting /exec Web App URL into CONFIG.PROXY_URL in votes/index.html.
+ */
+
+const GITHUB_OWNER = "YOUR_GITHUB_USERNAME";
+const GITHUB_TOKEN = "YOUR_GITHUB_PAT_TOKEN";
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    const req = JSON.parse(e.postData.contents);
+    if (req.honeypot) throw new Error("Spam rejected");
+
+    const cleanPath = String(req.path || "").replace(/^\/+/, "");
+    if (!cleanPath.startsWith("issues")) throw new Error("Invalid path");
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheets()[0];
+    let logRow = null;
+
+    // 1. Log to columns: Col A=Timestamp, Col B=Email, Col C=Feedback (Details), Col D=Repo & Issue #, Col E=Title
+    if (cleanPath === "issues" && req.reporterEmail) {
+      var cleanDetails = String(req.body.body || "").split("\n\n---\n*Submitted")[0].trim();
+      if (cleanDetails === req.body.title) cleanDetails = "";
+
+      sheet.appendRow([
+        new Date(),
+        req.reporterEmail,
+        cleanDetails,
+        req.repo + " (Pending...)",
+        req.body.title
+      ]);
+      logRow = sheet.getLastRow();
+
+      // Build private deep-link highlighting Columns A-E of this exact row
+      const rowUrl = ss.getUrl() + "#gid=" + sheet.getSheetId() + "&range=A" + logRow + ":E" + logRow;
+      req.body.body += "\n*Private log: [Reporter](" + rowUrl + ")*";
+    }
+
+    // 2. Forward request to GitHub REST API
+    const host = ["api", "github", "com"].join(".");
+    const url = "https://" + host + "/repos/" + GITHUB_OWNER + "/" + req.repo + "/" + cleanPath;
+    const res = UrlFetchApp.fetch(url, {
+      method: req.method || "post",
+      contentType: "application/json",
+      headers: {
+        Authorization: "Bearer " + GITHUB_TOKEN,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28"
+      },
+      payload: JSON.stringify(req.body),
+      muteHttpExceptions: true
+    });
+
+    const responseText = res.getContentText();
+
+    // 3. Record the repo name + official GitHub Issue # into Column D
+    if (logRow) {
+      const created = JSON.parse(responseText);
+      const issueTag = created.number ? (req.repo + " #" + created.number) : (req.repo + " (Error)");
+      sheet.getRange(logRow, 4).setValue(issueTag);
+    }
+
+    return ContentService.createTextOutput(responseText)
+      .setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function doGet(e) {
+  return ContentService.createTextOutput(JSON.stringify({
+    status: "ok",
+    message: "Issue tracker proxy is running."
+  })).setMimeType(ContentService.MimeType.JSON);
+}
