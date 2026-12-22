@@ -42,11 +42,10 @@
       line-height: 1.5;
     }
     header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
       margin-bottom: 20px;
-      flex-wrap: wrap;
       gap: 12px;
     }
     h1 { margin: 0; font-size: 1.6rem; }
@@ -54,8 +53,17 @@
       display: flex;
       align-items: center;
       gap: 12px;
-      margin-top: 8px;
       flex-wrap: wrap;
+    }
+    .submit-issue { justify-self: start; }
+    @media (min-width: 38rem) {
+      header {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "intro submit" "toolbar toolbar";
+      }
+      .header-intro { grid-area: intro; }
+      .toolbar { grid-area: toolbar; }
+      .submit-issue { grid-area: submit; justify-self: end; }
     }
     select {
       padding: 6px 10px;
@@ -144,9 +152,12 @@
     .vote-btn.voted-down { color: var(--down); font-weight: bold; }
     .vote-btn:disabled { cursor: not-allowed; opacity: 0.6; }
     .score { font-weight: 700; font-size: 1rem; margin: 2px 0; }
-    .issue-content { flex: 1; }
+    .issue-content { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .issue-title { font-weight: 600; font-size: 1.1rem; margin: 0 0 6px; }
     .issue-desc { color: var(--muted); font-size: 0.95rem; margin: 0 0 8px; white-space: pre-wrap; }
+    .issue-details { margin: 0 0 8px; }
+    .issue-details > summary { cursor: pointer; font-size: 0.9rem; font-weight: 600; padding-block: 4px; }
+    .issue-details > .issue-desc { margin-top: 4px; }
     .issue-meta { font-size: 0.8rem; color: var(--muted); }
     .issue-meta a { color: inherit; text-decoration: none; }
     .issue-meta a:hover { text-decoration: underline; }
@@ -155,16 +166,22 @@
 </head>
 <body>
   <header>
-    <div>
+    <div class="header-intro">
       <h1 id="page-title">Issues & Feature Requests</h1>
-      <p style="margin:4px 0 0; color:var(--muted); font-size:0.9rem;">Vote on existing issues to push urgent items to the top.</p>
-      <div class="toolbar">
-        <label for="project-select" style="font-size:0.85rem; color:var(--muted); font-weight:600;">Project:</label>
-        <select id="project-select" onchange="switchProject(this.value)"></select>
-        <a id="repo-issues-link" class="gh-link" href="#" target="_blank" rel="noopener">View on GitHub Issues &#8599;</a>
-      </div>
+      <p style="margin:4px 0 0; color:var(--muted); font-size:0.9rem;">Vote on issues you’d like us to work on next.</p>
     </div>
-    <button class="btn" onclick="toggleForm()">+ Submit New Issue</button>
+    <div class="toolbar">
+      <label for="project-select" style="font-size:0.85rem; color:var(--muted); font-weight:600;">Project:</label>
+      <select id="project-select" onchange="switchProject(this.value)"></select>
+      <label for="sort-select" style="font-size:0.85rem; color:var(--muted); font-weight:600;">Sort by</label>
+      <select id="sort-select">
+        <option value="browse">Browse to vote</option>
+        <option value="top">Top voted</option>
+        <option value="newest">Newest</option>
+      </select>
+      <a id="repo-issues-link" class="gh-link" href="#" target="_blank" rel="noopener">View on GitHub Issues &#8599;</a>
+    </div>
+    <button class="btn submit-issue" onclick="toggleForm()">+ Submit New Issue</button>
   </header>
 
   <div id="submit-panel">
@@ -226,6 +243,18 @@
 
     var formOpenedAt = 0;
     var cachedIssues = [];
+    var loadSequence = 0;
+    var preferencesByRepo = new Map();
+    var sortEl = document.getElementById("sort-select");
+    var preference = loadSortPreference();
+    var relativeAge = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+    var issueDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    sortEl.value = preference.view;
+    sortEl.addEventListener("change", function() {
+      preference.view = sortEl.value;
+      saveSortPreference();
+      sortIssueCards();
+    });
 
     function updateHeaderLinks() {
       var ghWebHost = ["github", "com"].join(".");
@@ -235,9 +264,82 @@
 
     function switchProject(newRepo) {
       REPO = newRepo;
+      preference = loadSortPreference();
+      sortEl.value = preference.view;
       window.history.replaceState({}, "", window.location.pathname + "?repo=" + encodeURIComponent(REPO));
       updateHeaderLinks();
       loadIssues();
+    }
+
+    function sortPreferenceKey() {
+      return "issue_sort_" + GITHUB_OWNER + "_" + REPO;
+    }
+
+    function loadSortPreference() {
+      if (preferencesByRepo.has(REPO)) return preferencesByRepo.get(REPO);
+      var saved;
+      try { saved = JSON.parse(localStorage.getItem(sortPreferenceKey())); } catch {}
+      var state = {
+        view: saved && ["browse", "top", "newest"].includes(saved.view) ? saved.view : "browse",
+        browseOrder: saved && Array.isArray(saved.browseOrder) ? saved.browseOrder.filter(Number.isInteger) : null
+      };
+      preferencesByRepo.set(REPO, state);
+      return state;
+    }
+
+    function saveSortPreference() {
+      try { localStorage.setItem(sortPreferenceKey(), JSON.stringify(preference)); } catch {}
+    }
+
+    function newestFirst(a, b) {
+      return b.createdAt - a.createdAt || b.number - a.number;
+    }
+
+    function rememberBrowseOrder() {
+      var previous = preference.browseOrder || [];
+      var known = new Set(previous);
+      var additions = cachedIssues.filter(function(issue) { return !known.has(issue.number); })
+        .sort(newestFirst).map(function(issue) { return issue.number; });
+      if (!additions.length) return;
+
+      if (preference.browseOrder === null) {
+        for (var i = additions.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var number = additions[i];
+          additions[i] = additions[j];
+          additions[j] = number;
+        }
+      }
+      preference.browseOrder = previous.concat(additions);
+      saveSortPreference();
+    }
+
+    function sortIssueCards() {
+      var issues = cachedIssues.slice();
+      if (preference.view === "top") {
+        issues.sort(function(a, b) { return b.score - a.score || newestFirst(a, b); });
+      } else if (preference.view === "newest") {
+        issues.sort(newestFirst);
+      } else {
+        var positions = new Map((preference.browseOrder || []).map(function(number, index) { return [number, index]; }));
+        issues.sort(function(a, b) { return positions.get(a.number) - positions.get(b.number); });
+      }
+      var list = document.getElementById("issues-list");
+      issues.forEach(function(issue) { list.appendChild(issue.card); });
+    }
+
+    function appendIssueAge(meta, timestamp) {
+      if (!timestamp) return;
+      var opened = new Date(timestamp);
+      var days = Math.max(0, Math.floor((Date.now() - timestamp) / 86400000));
+      var dateLabel = issueDate.format(opened);
+      var ageLabel = days < 7 ? relativeAge.format(-days, "day") :
+        days < 28 ? relativeAge.format(-Math.floor(days / 7), "week") : dateLabel;
+      var time = document.createElement("time");
+      time.dateTime = opened.toISOString();
+      time.title = "Opened " + dateLabel;
+      time.textContent = "Opened " + ageLabel;
+      meta.append(" · ", time);
     }
 
     function getVotedMap() {
@@ -255,12 +357,27 @@
       if (isHidden) formOpenedAt = Date.now();
     }
 
+    function splitIssueDescription(description) {
+      var leadingHeading = description.match(/^[ \t]{0,3}#{1,6}[ \t][^\n]*\n[ \t\n]*/);
+      var start = leadingHeading ? leadingHeading[0].length : 0;
+      var nextBlock = description.slice(start).search(/\n(?:[ \t]*\n|[ \t]{0,3}#{1,6}[ \t])/);
+      var end = nextBlock === -1 ? description.length : start + nextBlock;
+      var limit = 360;
+      if (end > limit) {
+        var wordBreak = description.slice(0, limit + 1).search(/\s+\S*$/);
+        end = wordBreak > limit / 2 ? wordBreak : limit;
+      }
+      return { intro: description.slice(0, end).trimEnd(), details: description.slice(end).trimStart() };
+    }
+
     async function loadIssues() {
+      var sequence = ++loadSequence;
       var statusEl = document.getElementById("status");
       var listEl = document.getElementById("issues-list");
       statusEl.style.display = "block";
       statusEl.textContent = "Loading issues...";
       listEl.innerHTML = "";
+      cachedIssues = [];
 
       try {
         var ghHost = ["api", "github", "com"].join(".");
@@ -269,23 +386,24 @@
         if (!res.ok) throw new Error("GitHub API " + res.status);
 
         var raw = await res.json();
+        if (sequence !== loadSequence) return;
         cachedIssues = raw
           .filter(function(item) { return !item.pull_request; })
           .map(function(item) {
             var labels = item.labels || [];
             var voteLabel = labels.find(function(l) { return /^votes:\s*-?\d+$/i.test(l.name); });
             var score = voteLabel ? (parseInt(voteLabel.name.replace(/votes:\s*/i, ""), 10) || 0) : 0;
-            var cleanBody = (item.body || "").split("\n\n---\n*Submitted")[0].trim();
+            var cleanBody = (item.body || "").replace(/\r\n?/g, "\n").split("\n\n---\n*Submitted")[0].trim();
             return {
               number: item.number,
               title: item.title,
               description: cleanBody === item.title ? "" : cleanBody,
+              createdAt: Date.parse(item.created_at) || 0,
               score: score,
               labels: labels.map(function(l) { return l.name; }),
               url: item.html_url
             };
-          })
-          .sort(function(a, b) { return b.score - a.score; });
+          });
 
         statusEl.style.display = "none";
         if (cachedIssues.length === 0) {
@@ -333,10 +451,25 @@
           content.appendChild(titleEl);
 
           if (issue.description) {
+            var description = splitIssueDescription(issue.description);
             var descEl = document.createElement("div");
             descEl.className = "issue-desc";
-            descEl.textContent = issue.description;
+            descEl.textContent = description.intro;
             content.appendChild(descEl);
+
+            if (description.details) {
+              var details = document.createElement("details");
+              details.className = "issue-details";
+              var summary = document.createElement("summary");
+              summary.textContent = "Issue details";
+              summary.setAttribute("aria-label", "Issue details for " + issue.title);
+              var detailsText = document.createElement("div");
+              detailsText.className = "issue-desc";
+              detailsText.textContent = description.details;
+              details.appendChild(summary);
+              details.appendChild(detailsText);
+              content.appendChild(details);
+            }
           }
 
           var metaEl = document.createElement("div");
@@ -347,13 +480,17 @@
           linkEl.rel = "noopener";
           linkEl.textContent = "GitHub #" + issue.number;
           metaEl.appendChild(linkEl);
+          appendIssueAge(metaEl, issue.createdAt);
           content.appendChild(metaEl);
 
           card.appendChild(voteBox);
           card.appendChild(content);
-          listEl.appendChild(card);
+          issue.card = card;
         });
+        rememberBrowseOrder();
+        sortIssueCards();
       } catch (err) {
+        if (sequence !== loadSequence) return;
         statusEl.textContent = "Failed to load issues from GitHub.";
         console.error(err);
       }
@@ -431,6 +568,10 @@
       saveVotedMap(votedItems);
 
       var issueObj = cachedIssues.find(function(i) { return i.number === number; });
+      if (issueObj) {
+        issueObj.score = newScore;
+        if (preference.view === "top") sortIssueCards();
+      }
       var existingLabels = issueObj ? issueObj.labels : [];
       var otherLabels = existingLabels.filter(function(l) { return !/^votes:\s*-?\d+$/i.test(l); });
       otherLabels.push("votes: " + newScore);
