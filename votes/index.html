@@ -5,6 +5,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Issue Tracker & Feature Voting</title>
+  <script>
+    // ==========================================
+    //  EDIT YOUR CONFIGURATION HERE
+    // ==========================================
+    var CONFIG = {
+      PROXY_URL: "https://script.google.com/macros/s/AKfycbyO7_yV_I_46SrFESjwqRzLdJeXQBLk_iLSqpFlO1e7-c2eU4jEUaG_QjnyM58enS8/exec",
+      GITHUB_OWNER: "blueskycode",
+      PROJECTS: [
+        { repo: "salvage-garden-search", label: "Salvage Garden Search" },
+        { repo: "braillerap-editor", label: "Salvage Garden Braillerap Editor" }
+        // Add more projects below (separate with commas):
+        // , { repo: "second-repo", label: "Second App" }
+      ]
+    };
+    // ==========================================
+  </script>
   <style>
     :root {
       --bg: #f6f8fa;
@@ -28,12 +44,36 @@
     header {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
       margin-bottom: 20px;
       flex-wrap: wrap;
       gap: 12px;
     }
     h1 { margin: 0; font-size: 1.6rem; }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    select {
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--card);
+      color: var(--text);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .gh-link {
+      font-size: 0.9rem;
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .gh-link:hover { text-decoration: underline; }
     .btn {
       background: var(--primary);
       color: #fff;
@@ -114,17 +154,21 @@
   </style>
 </head>
 <body>
-
   <header>
     <div>
       <h1 id="page-title">Issues & Feature Requests</h1>
       <p style="margin:4px 0 0; color:var(--muted); font-size:0.9rem;">Vote on existing issues to push urgent items to the top.</p>
+      <div class="toolbar">
+        <label for="project-select" style="font-size:0.85rem; color:var(--muted); font-weight:600;">Project:</label>
+        <select id="project-select" onchange="switchProject(this.value)"></select>
+        <a id="repo-issues-link" class="gh-link" href="#" target="_blank" rel="noopener">View on GitHub Issues &#8599;</a>
+      </div>
     </div>
     <button class="btn" onclick="toggleForm()">+ Submit New Issue</button>
   </header>
 
   <div id="submit-panel">
-    <h3 style="margin-top:0;">Submit a New Issue</h3>
+    <h3 id="form-heading" style="margin-top:0;">Submit a New Issue</h3>
     <form id="issue-form" onsubmit="submitIssue(event)">
       <input type="text" id="hp-website" name="website" class="hp-field" tabindex="-1" autocomplete="off" />
 
@@ -151,22 +195,58 @@
   <div id="status">Loading issues...</div>
   <div id="issues-list"></div>
   <script>
-    // === CONFIGURATION ===
-    var PROXY_URL = "https://script.google.com/macros/s/AKfycbyO7_yV_I_46SrFESjwqRzLdJeXQBLk_iLSqpFlO1e7-c2eU4jEUaG_QjnyM58enS8/exec";
-    var GITHUB_OWNER = "blueskycode";
-    var DEFAULT_REPO = "salvage-garden-search";
-    // =====================
+    var PROXY_URL = CONFIG.PROXY_URL;
+    var GITHUB_OWNER = CONFIG.GITHUB_OWNER;
+    var PROJECTS = CONFIG.PROJECTS;
 
     var params = new URLSearchParams(window.location.search);
-    var REPO = params.get("repo") || DEFAULT_REPO;
-    if (params.get("repo")) {
-      document.getElementById("page-title").textContent = REPO + " - Issues & Voting";
+    var requestedRepo = params.get("repo");
+    var REPO = requestedRepo || PROJECTS[0].repo;
+
+    var selectEl = document.getElementById("project-select");
+    var foundInList = false;
+    PROJECTS.forEach(function(p) {
+      var opt = document.createElement("option");
+      opt.value = p.repo;
+      opt.textContent = p.label;
+      if (p.repo === REPO) {
+        opt.selected = true;
+        foundInList = true;
+      }
+      selectEl.appendChild(opt);
+    });
+
+    if (requestedRepo && !foundInList) {
+      var customOpt = document.createElement("option");
+      customOpt.value = requestedRepo;
+      customOpt.textContent = requestedRepo;
+      customOpt.selected = true;
+      selectEl.appendChild(customOpt);
     }
 
-    var storageKey = "voted_" + GITHUB_OWNER + "_" + REPO;
-    var votedItems = JSON.parse(localStorage.getItem(storageKey) || "{}");
     var formOpenedAt = 0;
     var cachedIssues = [];
+
+    function updateHeaderLinks() {
+      var ghWebHost = ["github", "com"].join(".");
+      document.getElementById("repo-issues-link").href = "https://" + ghWebHost + "/" + GITHUB_OWNER + "/" + REPO + "/issues";
+      document.getElementById("form-heading").textContent = "Submit a New Issue (" + REPO + ")";
+    }
+
+    function switchProject(newRepo) {
+      REPO = newRepo;
+      window.history.replaceState({}, "", window.location.pathname + "?repo=" + encodeURIComponent(REPO));
+      updateHeaderLinks();
+      loadIssues();
+    }
+
+    function getVotedMap() {
+      return JSON.parse(localStorage.getItem("voted_" + GITHUB_OWNER + "_" + REPO) || "{}");
+    }
+
+    function saveVotedMap(map) {
+      localStorage.setItem("voted_" + GITHUB_OWNER + "_" + REPO, JSON.stringify(map));
+    }
 
     function toggleForm() {
       var panel = document.getElementById("submit-panel");
@@ -178,12 +258,14 @@
     async function loadIssues() {
       var statusEl = document.getElementById("status");
       var listEl = document.getElementById("issues-list");
+      statusEl.style.display = "block";
+      statusEl.textContent = "Loading issues...";
+      listEl.innerHTML = "";
+
       try {
         var ghHost = ["api", "github", "com"].join(".");
         var url = "https://" + ghHost + "/repos/" + GITHUB_OWNER + "/" + REPO + "/issues?state=open&per_page=100";
-        var res = await fetch(url, {
-          headers: { Accept: "application/vnd.github+json" }
-        });
+        var res = await fetch(url, { headers: { Accept: "application/vnd.github+json" } });
         if (!res.ok) throw new Error("GitHub API " + res.status);
 
         var raw = await res.json();
@@ -208,11 +290,11 @@
         statusEl.style.display = "none";
         if (cachedIssues.length === 0) {
           statusEl.style.display = "block";
-          statusEl.textContent = "No open issues yet. Click '+ Submit New Issue' to add the first one!";
+          statusEl.textContent = "No open issues yet for " + REPO + ". Click '+ Submit New Issue' to add the first one!";
           return;
         }
 
-        listEl.innerHTML = "";
+        var votedItems = getVotedMap();
         cachedIssues.forEach(function(issue) {
           var userVote = votedItems[issue.number];
           var card = document.createElement("div");
@@ -224,7 +306,6 @@
           var upBtn = document.createElement("button");
           upBtn.className = "vote-btn" + (userVote === "up" ? " voted-up" : "");
           upBtn.textContent = "▲";
-          upBtn.title = "Upvote";
           upBtn.disabled = !!userVote;
           upBtn.onclick = function() { castVote(issue.number, "up", upBtn); };
 
@@ -236,7 +317,6 @@
           var downBtn = document.createElement("button");
           downBtn.className = "vote-btn" + (userVote === "down" ? " voted-down" : "");
           downBtn.textContent = "▼";
-          downBtn.title = "Downvote";
           downBtn.disabled = !!userVote;
           downBtn.onclick = function() { castVote(issue.number, "down", downBtn); };
 
@@ -284,16 +364,11 @@
       var msgEl = document.getElementById("form-msg");
       var btn = document.getElementById("submit-btn");
 
-      if (document.getElementById("hp-website").value !== "") {
-        msgEl.textContent = "Submission blocked.";
-        return;
-      }
-
+      if (document.getElementById("hp-website").value !== "") return;
       if (Date.now() - formOpenedAt < 3000) {
-        msgEl.textContent = "Please take a moment to review your submission before posting.";
+        msgEl.textContent = "Please review your submission briefly before posting.";
         return;
       }
-
       var lastPost = Number(localStorage.getItem("last_issue_post") || 0);
       if (Date.now() - lastPost < 60000) {
         msgEl.textContent = "Please wait 1 minute before submitting another issue.";
@@ -307,24 +382,25 @@
       btn.disabled = true;
       msgEl.textContent = "Submitting to GitHub...";
 
+      var postBody = {
+        repo: REPO,
+        path: "issues",
+        method: "post",
+        honeypot: "",
+        reporterEmail: email,
+        body: {
+          title: title,
+          body: (desc || title) + "\n\n---\n*Submitted via Public Issue Tracker*",
+          labels: ["votes: 0"]
+        }
+      };
+
       try {
         var res = await fetch(PROXY_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
-            repo: REPO,
-            path: "issues",
-            method: "post",
-            honeypot: document.getElementById("hp-website").value,
-            reporterEmail: email,
-            body: {
-              title: title,
-              body: (desc || title) + "\n\n---\n*Submitted via Public Issue Tracker*",
-              labels: ["votes: 0"]
-            }
-          })
+          body: JSON.stringify(postBody)
         });
-
         var data = await res.json();
         if (!data.number) throw new Error(data.message || "Failed to create issue");
 
@@ -334,51 +410,54 @@
         msgEl.textContent = "";
         loadIssues();
       } catch (err) {
-        msgEl.textContent = "Error submitting issue: " + err.message;
+        msgEl.textContent = "Error: " + err.message;
       } finally {
         btn.disabled = false;
       }
     }
 
     async function castVote(number, direction, btnEl) {
+      var votedItems = getVotedMap();
       if (votedItems[number]) return;
 
       var scoreEl = document.getElementById("score-" + number);
-      var currentScore = Number(scoreEl.textContent);
-      var newScore = direction === "up" ? currentScore + 1 : currentScore - 1;
+      var newScore = Number(scoreEl.textContent) + (direction === "up" ? 1 : -1);
       scoreEl.textContent = newScore;
 
-      var voteBox = btnEl.parentElement;
-      voteBox.querySelectorAll("button").forEach(function(b) { b.disabled = true; });
+      btnEl.parentElement.querySelectorAll("button").forEach(function(b) { b.disabled = true; });
       btnEl.classList.add(direction === "up" ? "voted-up" : "voted-down");
 
       votedItems[number] = direction;
-      localStorage.setItem(storageKey, JSON.stringify(votedItems));
+      saveVotedMap(votedItems);
 
       var issueObj = cachedIssues.find(function(i) { return i.number === number; });
       var existingLabels = issueObj ? issueObj.labels : [];
       var otherLabels = existingLabels.filter(function(l) { return !/^votes:\s*-?\d+$/i.test(l); });
       otherLabels.push("votes: " + newScore);
 
+      var patchBody = {
+        repo: REPO,
+        path: "issues/" + number,
+        method: "patch",
+        body: { labels: otherLabels }
+      };
+
       try {
         await fetch(PROXY_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
-            repo: REPO,
-            path: "issues/" + number,
-            method: "patch",
-            body: { labels: otherLabels }
-          })
+          body: JSON.stringify(patchBody)
         });
       } catch (err) {
         console.error("Vote sync failed:", err);
       }
     }
 
+    updateHeaderLinks();
     loadIssues();
   </script>
 </body>
 </html>
+
 
 
