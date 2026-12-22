@@ -1,3 +1,8 @@
+
+    const API_URL = "https://script.google.com/macros/s/AKfycbyO7_yV_I_46SrFESjwqRzLdJeXQBLk_iLSqpFlO1e7-c2eU4jEUaG_QjnyM58enS8/exec";
+    const GOOGLE_FORM_URL = "https://forms.gle/WNir5JFYT2GXbGHs8";
+
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -28,21 +33,48 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
       flex-wrap: wrap;
       gap: 12px;
     }
     h1 { margin: 0; font-size: 1.6rem; }
-    .btn-submit {
+    .btn {
       background: var(--primary);
       color: #fff;
-      text-decoration: none;
+      border: none;
       padding: 10px 16px;
       border-radius: 6px;
       font-weight: 600;
       font-size: 0.95rem;
+      cursor: pointer;
     }
-    .btn-submit:hover { opacity: 0.92; }
+    .btn:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-secondary {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    #submit-panel {
+      display: none;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 4px; }
+    .form-group input, .form-group textarea {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.95rem;
+    }
+    .hp-field { position: absolute; left: -9999px; opacity: 0; height: 0; width: 0; }
     .issue-card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -89,105 +121,268 @@
 
   <header>
     <div>
-      <h1>Issues & Feature Requests</h1>
+      <h1 id="page-title">Issues & Feature Requests</h1>
       <p style="margin:4px 0 0; color:var(--muted); font-size:0.9rem;">Vote on existing issues to push urgent items to the top.</p>
     </div>
-    <a id="form-link" href="#" target="_blank" rel="noopener" class="btn-submit">+ Submit New Issue</a>
+    <button class="btn" onclick="toggleForm()">+ Submit New Issue</button>
   </header>
+
+  <div id="submit-panel">
+    <h3 style="margin-top:0;">Submit a New Issue</h3>
+    <form id="issue-form" onsubmit="submitIssue(event)">
+      <input type="text" id="hp-website" name="website" class="hp-field" tabindex="-1" autocomplete="off" />
+
+      <div class="form-group">
+        <label for="issue-email">Your Email (required, kept private)</label>
+        <input type="email" id="issue-email" required placeholder="you@example.com" />
+      </div>
+      <div class="form-group">
+        <label for="issue-title">Title (required)</label>
+        <input type="text" id="issue-title" required maxlength="120" placeholder="Short summary of the bug or feature request" />
+      </div>
+      <div class="form-group">
+        <label for="issue-desc">Details</label>
+        <textarea id="issue-desc" rows="4" placeholder="Steps to reproduce or additional context..."></textarea>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button type="submit" id="submit-btn" class="btn">Post Issue</button>
+        <button type="button" class="btn btn-secondary" onclick="toggleForm()">Cancel</button>
+      </div>
+      <p id="form-msg" style="margin:10px 0 0; font-size:0.9rem; color:var(--muted);"></p>
+    </form>
+  </div>
 
   <div id="status">Loading issues...</div>
   <div id="issues-list"></div>
-
   <script>
     // === CONFIGURATION ===
-    const API_URL = "https://script.google.com/macros/s/AKfycbyO7_yV_I_46SrFESjwqRzLdJeXQBLk_iLSqpFlO1e7-c2eU4jEUaG_QjnyM58enS8/exec";
-    const GOOGLE_FORM_URL = "https://forms.gle/WNir5JFYT2GXbGHs8";
+    var PROXY_URL = "https://script.google.com/macros/s/AKfycbyO7_yV_I_46SrFESjwqRzLdJeXQBLk_iLSqpFlO1e7-c2eU4jEUaG_QjnyM58enS8/exec";
+    var GITHUB_OWNER = "blueskycode";
+    var DEFAULT_REPO = "salvage-garden-search";
     // =====================
 
-    document.getElementById("form-link").href = GOOGLE_FORM_URL;
-    const votedItems = JSON.parse(localStorage.getItem("voted_gh_issues") || "{}");
+    var params = new URLSearchParams(window.location.search);
+    var REPO = params.get("repo") || DEFAULT_REPO;
+    if (params.get("repo")) {
+      document.getElementById("page-title").textContent = REPO + " - Issues & Voting";
+    }
+
+    var storageKey = "voted_" + GITHUB_OWNER + "_" + REPO;
+    var votedItems = JSON.parse(localStorage.getItem(storageKey) || "{}");
+    var formOpenedAt = 0;
+    var cachedIssues = [];
+
+    function toggleForm() {
+      var panel = document.getElementById("submit-panel");
+      var isHidden = panel.style.display === "none" || panel.style.display === "";
+      panel.style.display = isHidden ? "block" : "none";
+      if (isHidden) formOpenedAt = Date.now();
+    }
 
     async function loadIssues() {
-      const statusEl = document.getElementById("status");
-      const listEl = document.getElementById("issues-list");
+      var statusEl = document.getElementById("status");
+      var listEl = document.getElementById("issues-list");
       try {
-        const res = await fetch(API_URL, { redirect: "follow" });
-        const data = await res.json();
-        statusEl.style.display = "none";
+        var ghHost = ["api", "github", "com"].join(".");
+        var url = "https://" + ghHost + "/repos/" + GITHUB_OWNER + "/" + REPO + "/issues?state=open&per_page=100";
+        var res = await fetch(url, {
+          headers: { Accept: "application/vnd.github+json" }
+        });
+        if (!res.ok) throw new Error("GitHub API " + res.status);
 
-        if (!data.issues || data.issues.length === 0) {
+        var raw = await res.json();
+        cachedIssues = raw
+          .filter(function(item) { return !item.pull_request; })
+          .map(function(item) {
+            var labels = item.labels || [];
+            var voteLabel = labels.find(function(l) { return /^votes:\s*-?\d+$/i.test(l.name); });
+            var score = voteLabel ? (parseInt(voteLabel.name.replace(/votes:\s*/i, ""), 10) || 0) : 0;
+            var cleanBody = (item.body || "").split("\n\n---\n*Submitted")[0].trim();
+            return {
+              number: item.number,
+              title: item.title,
+              description: cleanBody === item.title ? "" : cleanBody,
+              score: score,
+              labels: labels.map(function(l) { return l.name; }),
+              url: item.html_url
+            };
+          })
+          .sort(function(a, b) { return b.score - a.score; });
+
+        statusEl.style.display = "none";
+        if (cachedIssues.length === 0) {
           statusEl.style.display = "block";
           statusEl.textContent = "No open issues yet. Click '+ Submit New Issue' to add the first one!";
           return;
         }
 
         listEl.innerHTML = "";
-        data.issues.forEach(issue => {
-          const userVote = votedItems[issue.number];
-          const card = document.createElement("div");
+        cachedIssues.forEach(function(issue) {
+          var userVote = votedItems[issue.number];
+          var card = document.createElement("div");
           card.className = "issue-card";
-          card.innerHTML = `
-            <div class="vote-box">
-              <button class="vote-btn ${userVote === 'up' ? 'voted-up' : ''}" 
-                      onclick="castVote(${issue.number}, 'up', this)" 
-                      ${userVote ? 'disabled' : ''} title="Upvote">▲</button>
-              <span class="score" id="score-${issue.number}">${issue.score}</span>
-              <button class="vote-btn ${userVote === 'down' ? 'voted-down' : ''}" 
-                      onclick="castVote(${issue.number}, 'down', this)" 
-                      ${userVote ? 'disabled' : ''} title="Downvote">▼</button>
-            </div>
-            <div class="issue-content">
-              <div class="issue-title">${escapeHtml(issue.title)}</div>
-              ${issue.description ? `<div class="issue-desc">${escapeHtml(issue.description)}</div>` : ""}
-              <div class="issue-meta">
-                <a href="${issue.url}" target="_blank" rel="noopener">GitHub #${issue.number}</a>
-              </div>
-            </div>
-          `;
+
+          var voteBox = document.createElement("div");
+          voteBox.className = "vote-box";
+
+          var upBtn = document.createElement("button");
+          upBtn.className = "vote-btn" + (userVote === "up" ? " voted-up" : "");
+          upBtn.textContent = "▲";
+          upBtn.title = "Upvote";
+          upBtn.disabled = !!userVote;
+          upBtn.onclick = function() { castVote(issue.number, "up", upBtn); };
+
+          var scoreSpan = document.createElement("span");
+          scoreSpan.className = "score";
+          scoreSpan.id = "score-" + issue.number;
+          scoreSpan.textContent = issue.score;
+
+          var downBtn = document.createElement("button");
+          downBtn.className = "vote-btn" + (userVote === "down" ? " voted-down" : "");
+          downBtn.textContent = "▼";
+          downBtn.title = "Downvote";
+          downBtn.disabled = !!userVote;
+          downBtn.onclick = function() { castVote(issue.number, "down", downBtn); };
+
+          voteBox.appendChild(upBtn);
+          voteBox.appendChild(scoreSpan);
+          voteBox.appendChild(downBtn);
+
+          var content = document.createElement("div");
+          content.className = "issue-content";
+
+          var titleEl = document.createElement("div");
+          titleEl.className = "issue-title";
+          titleEl.textContent = issue.title;
+          content.appendChild(titleEl);
+
+          if (issue.description) {
+            var descEl = document.createElement("div");
+            descEl.className = "issue-desc";
+            descEl.textContent = issue.description;
+            content.appendChild(descEl);
+          }
+
+          var metaEl = document.createElement("div");
+          metaEl.className = "issue-meta";
+          var linkEl = document.createElement("a");
+          linkEl.href = issue.url;
+          linkEl.target = "_blank";
+          linkEl.rel = "noopener";
+          linkEl.textContent = "GitHub #" + issue.number;
+          metaEl.appendChild(linkEl);
+          content.appendChild(metaEl);
+
+          card.appendChild(voteBox);
+          card.appendChild(content);
           listEl.appendChild(card);
         });
       } catch (err) {
-        statusEl.textContent = "Failed to load issues. Check your Apps Script Web App URL and permissions.";
+        statusEl.textContent = "Failed to load issues from GitHub.";
         console.error(err);
+      }
+    }
+
+    async function submitIssue(e) {
+      e.preventDefault();
+      var msgEl = document.getElementById("form-msg");
+      var btn = document.getElementById("submit-btn");
+
+      if (document.getElementById("hp-website").value !== "") {
+        msgEl.textContent = "Submission blocked.";
+        return;
+      }
+
+      if (Date.now() - formOpenedAt < 3000) {
+        msgEl.textContent = "Please take a moment to review your submission before posting.";
+        return;
+      }
+
+      var lastPost = Number(localStorage.getItem("last_issue_post") || 0);
+      if (Date.now() - lastPost < 60000) {
+        msgEl.textContent = "Please wait 1 minute before submitting another issue.";
+        return;
+      }
+
+      var email = document.getElementById("issue-email").value.trim();
+      var title = document.getElementById("issue-title").value.trim();
+      var desc = document.getElementById("issue-desc").value.trim();
+
+      btn.disabled = true;
+      msgEl.textContent = "Submitting to GitHub...";
+
+      try {
+        var res = await fetch(PROXY_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            repo: REPO,
+            path: "issues",
+            method: "post",
+            honeypot: document.getElementById("hp-website").value,
+            reporterEmail: email,
+            body: {
+              title: title,
+              body: (desc || title) + "\n\n---\n*Submitted via Public Issue Tracker*",
+              labels: ["votes: 0"]
+            }
+          })
+        });
+
+        var data = await res.json();
+        if (!data.number) throw new Error(data.message || "Failed to create issue");
+
+        localStorage.setItem("last_issue_post", String(Date.now()));
+        document.getElementById("issue-form").reset();
+        toggleForm();
+        msgEl.textContent = "";
+        loadIssues();
+      } catch (err) {
+        msgEl.textContent = "Error submitting issue: " + err.message;
+      } finally {
+        btn.disabled = false;
       }
     }
 
     async function castVote(number, direction, btnEl) {
       if (votedItems[number]) return;
 
-      // Optimistic UI update so clicks feel instant
-      const scoreEl = document.getElementById(`score-${number}`);
-      const currentScore = Number(scoreEl.textContent);
-      scoreEl.textContent = direction === "up" ? currentScore + 1 : currentScore - 1;
+      var scoreEl = document.getElementById("score-" + number);
+      var currentScore = Number(scoreEl.textContent);
+      var newScore = direction === "up" ? currentScore + 1 : currentScore - 1;
+      scoreEl.textContent = newScore;
 
-      const voteBox = btnEl.parentElement;
-      voteBox.querySelectorAll("button").forEach(b => b.disabled = true);
+      var voteBox = btnEl.parentElement;
+      voteBox.querySelectorAll("button").forEach(function(b) { b.disabled = true; });
       btnEl.classList.add(direction === "up" ? "voted-up" : "voted-down");
 
       votedItems[number] = direction;
-      localStorage.setItem("voted_gh_issues", JSON.stringify(votedItems));
+      localStorage.setItem(storageKey, JSON.stringify(votedItems));
+
+      var issueObj = cachedIssues.find(function(i) { return i.number === number; });
+      var existingLabels = issueObj ? issueObj.labels : [];
+      var otherLabels = existingLabels.filter(function(l) { return !/^votes:\s*-?\d+$/i.test(l); });
+      otherLabels.push("votes: " + newScore);
 
       try {
-        await fetch(API_URL, {
+        await fetch(PROXY_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ number, direction })
+          body: JSON.stringify({
+            repo: REPO,
+            path: "issues/" + number,
+            method: "patch",
+            body: { labels: otherLabels }
+          })
         });
       } catch (err) {
         console.error("Vote sync failed:", err);
       }
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
     loadIssues();
   </script>
 </body>
 </html>
+
 
