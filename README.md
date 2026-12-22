@@ -1,4 +1,4 @@
-## Public Issue Tracker & Voting
+## On Public Issue Tracker & Voting
 
 This repository uses **GitHub Issues** as the single source of truth for bug reports and feature requests, paired with a zero-database public voting board hosted on GitHub Pages.
 
