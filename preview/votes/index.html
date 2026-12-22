@@ -43,11 +43,10 @@
       line-height: 1.5;
     }
     header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
       margin-bottom: 20px;
-      flex-wrap: wrap;
       gap: 12px;
     }
     h1 { margin: 0; font-size: 1.6rem; }
@@ -55,8 +54,17 @@
       display: flex;
       align-items: center;
       gap: 12px;
-      margin-top: 8px;
       flex-wrap: wrap;
+    }
+    .submit-issue { justify-self: start; }
+    @media (min-width: 38rem) {
+      header {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "intro submit" "toolbar toolbar";
+      }
+      .header-intro { grid-area: intro; }
+      .toolbar { grid-area: toolbar; }
+      .submit-issue { grid-area: submit; justify-self: end; }
     }
     select {
       padding: 6px 10px;
@@ -159,22 +167,22 @@
 </head>
 <body>
   <header>
-    <div>
+    <div class="header-intro">
       <h1 id="page-title">Issues & Feature Requests</h1>
       <p style="margin:4px 0 0; color:var(--muted); font-size:0.9rem;">Vote on issues you’d like us to work on next.</p>
-      <div class="toolbar">
-        <label for="project-select" style="font-size:0.85rem; color:var(--muted); font-weight:600;">Project:</label>
-        <select id="project-select" onchange="switchProject(this.value)"></select>
-        <label for="sort-select" style="font-size:0.85rem; color:var(--muted); font-weight:600;">Sort by</label>
-        <select id="sort-select">
-          <option value="browse">Browse to vote</option>
-          <option value="top">Top voted</option>
-          <option value="newest">Newest</option>
-        </select>
-        <a id="repo-issues-link" class="gh-link" href="#" target="_blank" rel="noopener">View on GitHub Issues &#8599;</a>
-      </div>
     </div>
-    <button class="btn" onclick="toggleForm()">+ Submit New Issue</button>
+    <div class="toolbar">
+      <label for="project-select" style="font-size:0.85rem; color:var(--muted); font-weight:600;">Project:</label>
+      <select id="project-select" onchange="switchProject(this.value)"></select>
+      <label for="sort-select" style="font-size:0.85rem; color:var(--muted); font-weight:600;">Sort by</label>
+      <select id="sort-select">
+        <option value="browse">Browse to vote</option>
+        <option value="top">Top voted</option>
+        <option value="newest">Newest</option>
+      </select>
+      <a id="repo-issues-link" class="gh-link" href="#" target="_blank" rel="noopener">View on GitHub Issues &#8599;</a>
+    </div>
+    <button class="btn submit-issue" onclick="toggleForm()">+ Submit New Issue</button>
   </header>
 
   <div id="submit-panel">
