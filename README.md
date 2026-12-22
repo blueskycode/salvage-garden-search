@@ -1,3 +1,12 @@
+## Live site
+https://blueskycode.github.io/salvage-garden-search/
+
+## Feedback
+https://docs.google.com/forms/d/e/1FAIpQLSfW_h6AskuwckjpB2oLUQiOzhPP9PJMz-Xy_8c7vlLXxIDedg/viewform
+
+## Vote on issues
+https://blueskycode.github.io/salvage-garden-search/votes/
+
 ## On Public Issue Tracker & Voting
 
 This repository uses **GitHub Issues** as the single source of truth for bug reports and feature requests, paired with a zero-database public voting board hosted on GitHub Pages.
