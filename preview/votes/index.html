@@ -3,6 +3,7 @@
 <html lang="en">
 <head>
   <meta name="robots" content="noindex">
+
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Issue Tracker & Feature Voting</title>
@@ -56,6 +57,7 @@
       gap: 12px;
       flex-wrap: wrap;
     }
+    #project-name { min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; font-weight: 600; }
     .submit-issue { justify-self: start; }
     @media (min-width: 38rem) {
       header {
@@ -172,8 +174,7 @@
       <p style="margin:4px 0 0; color:var(--muted); font-size:0.9rem;">Vote on issues you’d like us to work on next.</p>
     </div>
     <div class="toolbar">
-      <label for="project-select" style="font-size:0.85rem; color:var(--muted); font-weight:600;">Project:</label>
-      <select id="project-select" onchange="switchProject(this.value)"></select>
+      <span id="project-name"></span>
       <label for="sort-select" style="font-size:0.85rem; color:var(--muted); font-weight:600;">Sort by</label>
       <select id="sort-select">
         <option value="browse">Browse to vote</option>
@@ -218,34 +219,13 @@
     var PROJECTS = CONFIG.PROJECTS;
 
     var params = new URLSearchParams(window.location.search);
-    var requestedRepo = params.get("repo");
-    var REPO = requestedRepo || PROJECTS[0].repo;
-
-    var selectEl = document.getElementById("project-select");
-    var foundInList = false;
-    PROJECTS.forEach(function(p) {
-      var opt = document.createElement("option");
-      opt.value = p.repo;
-      opt.textContent = p.label;
-      if (p.repo === REPO) {
-        opt.selected = true;
-        foundInList = true;
-      }
-      selectEl.appendChild(opt);
-    });
-
-    if (requestedRepo && !foundInList) {
-      var customOpt = document.createElement("option");
-      customOpt.value = requestedRepo;
-      customOpt.textContent = requestedRepo;
-      customOpt.selected = true;
-      selectEl.appendChild(customOpt);
-    }
+    var REPO = params.get("repo") || PROJECTS[0].repo;
+    var project = PROJECTS.find(function(p) { return p.repo === REPO; });
+    var projectName = project ? project.label : REPO;
 
     var formOpenedAt = 0;
     var cachedIssues = [];
     var loadSequence = 0;
-    var preferencesByRepo = new Map();
     var sortEl = document.getElementById("sort-select");
     var preference = loadSortPreference();
     var relativeAge = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
@@ -259,17 +239,9 @@
 
     function updateHeaderLinks() {
       var ghWebHost = ["github", "com"].join(".");
+      document.getElementById("project-name").textContent = projectName;
       document.getElementById("repo-issues-link").href = "https://" + ghWebHost + "/" + GITHUB_OWNER + "/" + REPO + "/issues";
-      document.getElementById("form-heading").textContent = "Submit a New Issue (" + REPO + ")";
-    }
-
-    function switchProject(newRepo) {
-      REPO = newRepo;
-      preference = loadSortPreference();
-      sortEl.value = preference.view;
-      window.history.replaceState({}, "", window.location.pathname + "?repo=" + encodeURIComponent(REPO));
-      updateHeaderLinks();
-      loadIssues();
+      document.getElementById("form-heading").textContent = "Submit a New Issue (" + projectName + ")";
     }
 
     function sortPreferenceKey() {
@@ -277,15 +249,12 @@
     }
 
     function loadSortPreference() {
-      if (preferencesByRepo.has(REPO)) return preferencesByRepo.get(REPO);
       var saved;
       try { saved = JSON.parse(localStorage.getItem(sortPreferenceKey())); } catch {}
-      var state = {
+      return {
         view: saved && ["browse", "top", "newest"].includes(saved.view) ? saved.view : "browse",
         browseOrder: saved && Array.isArray(saved.browseOrder) ? saved.browseOrder.filter(Number.isInteger) : null
       };
-      preferencesByRepo.set(REPO, state);
-      return state;
     }
 
     function saveSortPreference() {
