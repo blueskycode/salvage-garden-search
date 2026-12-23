@@ -12,7 +12,7 @@
     //  EDIT YOUR CONFIGURATION HERE
     // ==========================================
     var CONFIG = {
-      PROXY_URL: "",
+      PROXY_URL: "https://script.google.com/macros/s/AKfycbyO7_yV_I_46SrFESjwqRzLdJeXQBLk_iLSqpFlO1e7-c2eU4jEUaG_QjnyM58enS8/exec",
       GITHUB_OWNER: "blueskycode",
       PROJECTS: [
         { repo: "salvage-garden-search", label: "Salvage Garden Search" },
@@ -86,7 +86,6 @@
     }
     .gh-link:hover { text-decoration: underline; }
     .refresh-newest {
-      margin-left: .5rem;
       padding: 0;
       border: 0;
       background: none;
@@ -206,16 +205,14 @@
         <option value="top">Top voted</option>
         <option value="newest">Newest</option>
       </select>
+      <button type="button" id="refresh-newest" class="refresh-newest">Refresh Newest</button>
       <a id="repo-issues-link" class="gh-link" href="#" target="_blank" rel="noopener">View on GitHub Issues &#8599;</a>
     </div>
     <button class="btn submit-issue" onclick="toggleForm()">+ Submit New Issue</button>
   </header>
 
   <p id="write-status" role="status" hidden>Voting and submissions are unavailable in this preview.</p>
-  <div>
-    <span id="submitted-status" role="status"></span>
-    <button type="button" id="refresh-newest" class="refresh-newest" hidden>Refresh Newest</button>
-  </div>
+  <p id="submitted-status" role="status"></p>
   <div id="submit-panel">
     <h3 id="form-heading" style="margin-top:0;">Submit a New Issue</h3>
     <form id="issue-form" onsubmit="submitIssue(event)">
@@ -592,7 +589,6 @@
         issueLink.href = "https://github.com/" + GITHUB_OWNER + "/" + encodeURIComponent(REPO) + "/issues/" + result.number;
         issueLink.textContent = "GitHub #" + result.number;
         confirmation.replaceChildren("Issue submitted. ", issueLink);
-        refreshNewest.hidden = false;
         pendingSubmission = null;
         fields.forEach(function(field) { field.readOnly = false; });
         form.reset();
