@@ -1,86 +1,225 @@
-/**
- * Google Apps Script Serverless Proxy & Private Reporter Log
- *
- * Setup:
- * 1. Open your restricted Google Sheet -> Extensions > Apps Script.
- * 2. Paste this code into Code.gs and fill in GITHUB_OWNER and GITHUB_TOKEN.
- * 3. Click Save, then Deploy > New deployment (or Manage deployments > Edit > New version).
- *    - Execute as: Me
- *    - Who has access: Anyone
- * 4. Copy the resulting /exec Web App URL into CONFIG.PROXY_URL in votes/index.html.
+/* Configure GITHUB_OWNER, GITHUB_TOKEN, ALLOWED_REPOS (comma-separated), and
+ * SPREADSHEET_ID in Script Properties. Deploy as the owner, accessible to Anyone.
+ * See votes/README.md for staging, reconciliation, and legacy deployment cutover.
  */
+const LEDGER_NAME = 'Voting requests';
+const COLUMNS = ['Timestamp', 'Repository', 'Visitor', 'Request ID', 'Action', 'Issue',
+  'Score', 'State', 'Email', 'Title', 'Description', 'Direction', 'Fingerprint'];
+const COL = { time: 0, repo: 1, visitor: 2, id: 3, action: 4, issue: 5,
+  score: 6, state: 7, direction: 11, fingerprint: 12 };
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const VOTE_LABEL = /^votes:\s*(-?\d+)$/i;
 
-const GITHUB_OWNER = "YOUR_GITHUB_USERNAME";
-const GITHUB_TOKEN = "YOUR_GITHUB_PAT_TOKEN";
+function doGet() {
+  return respond({ status: 'ok', protocol: 2 });
+}
 
 function doPost(e) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
-
+  let request;
+  let config;
   try {
-    const req = JSON.parse(e.postData.contents);
-    if (req.honeypot) throw new Error("Spam rejected");
+    config = readConfiguration();
+    request = readRequest(e, config);
+  } catch (err) {
+    return respond({ status: 'error', message: 'This request could not be accepted.' });
+  }
 
-    const cleanPath = String(req.path || "").replace(/^\/+/, "");
-    if (!cleanPath.startsWith("issues")) throw new Error("Invalid path");
-
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = ss.getSheets()[0];
-    let logRow = null;
-
-    // 1. Log to columns: Col A=Timestamp, Col B=Email, Col C=Feedback (Details), Col D=Repo & Issue #, Col E=Title
-    if (cleanPath === "issues" && req.reporterEmail) {
-      var cleanDetails = String(req.body.body || "").split("\n\n---\n*Submitted")[0].trim();
-      if (cleanDetails === req.body.title) cleanDetails = "";
-
-      sheet.appendRow([
-        new Date(),
-        req.reporterEmail,
-        cleanDetails,
-        req.repo + " (Pending...)",
-        req.body.title
-      ]);
-      logRow = sheet.getLastRow();
-
-      // Build private deep-link highlighting Columns A-E of this exact row
-      const rowUrl = ss.getUrl() + "#gid=" + sheet.getSheetId() + "&range=A" + logRow + ":E" + logRow;
-      req.body.body += "\n*Private log: [Reporter](" + rowUrl + ")*";
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return respond({ status: 'retry', message: 'The board is busy. Try again shortly.' });
+  try {
+    const sheet = openLedger(config.sheetId);
+    const rows = sheet.getDataRange().getValues().slice(1);
+    const { requestId, ...payload } = request;
+    const fingerprint = Utilities.base64EncodeWebSafe(Utilities.computeDigest(
+      Utilities.DigestAlgorithm.SHA_256, JSON.stringify(payload), Utilities.Charset.UTF_8
+    ));
+    let previous = rows.find(row => row[COL.id] === requestId);
+    if (previous && previous[COL.fingerprint] !== fingerprint) {
+      return respond({ status: 'error', message: 'This request ID is already in use.' });
     }
-
-    // 2. Forward request to GitHub REST API
-    const host = ["api", "github", "com"].join(".");
-    const url = "https://" + host + "/repos/" + GITHUB_OWNER + "/" + req.repo + "/" + cleanPath;
-    const res = UrlFetchApp.fetch(url, {
-      method: req.method || "post",
-      contentType: "application/json",
-      headers: {
-        Authorization: "Bearer " + GITHUB_TOKEN,
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28"
-      },
-      payload: JSON.stringify(req.body),
-      muteHttpExceptions: true
-    });
-
-    const responseText = res.getContentText();
-
-    // 3. Record the repo name + official GitHub Issue # into Column D
-    if (logRow) {
-      const created = JSON.parse(responseText);
-      const issueTag = created.number ? (req.repo + " #" + created.number) : (req.repo + " (Error)");
-      sheet.getRange(logRow, 4).setValue(issueTag);
+    if (!previous && request.action === 'createIssue') {
+      previous = rows.find(row => row[COL.fingerprint] === fingerprint &&
+        (row[COL.state] === 'pending' || (row[COL.state] === 'confirmed' && Date.now() - Number(row[COL.time]) < 600000)));
     }
-
-    return ContentService.createTextOutput(responseText)
-      .setMimeType(ContentService.MimeType.JSON);
+    if (!previous && overLimit(rows, request)) {
+      return respond({ status: 'retry', message: 'Too many requests. Please wait and try again.' });
+    }
+    const result = request.action === 'createIssue'
+      ? createIssue(sheet, config, request, previous, fingerprint)
+      : castVote(sheet, config, request, rows, previous, fingerprint);
+    return respond(result);
+  } catch (err) {
+    return respond({ status: 'retry', message: 'The board could not confirm this request. Try again to check its status.' });
   } finally {
     lock.releaseLock();
   }
 }
 
-function doGet(e) {
-  return ContentService.createTextOutput(JSON.stringify({
-    status: "ok",
-    message: "Issue tracker proxy is running."
-  })).setMimeType(ContentService.MimeType.JSON);
+function readConfiguration() {
+  const properties = PropertiesService.getScriptProperties();
+  const owner = properties.getProperty('GITHUB_OWNER');
+  const token = properties.getProperty('GITHUB_TOKEN');
+  const sheetId = properties.getProperty('SPREADSHEET_ID');
+  const repos = (properties.getProperty('ALLOWED_REPOS') || '').split(',').map(repo => repo.trim().toLowerCase());
+  if (!/^[a-z0-9][a-z0-9-]*$/i.test(owner || '') || !token || !sheetId) throw new Error('Configuration incomplete');
+  return { owner, token, sheetId, repos };
+}
+
+function readRequest(e, config) {
+  const contents = e && e.postData && e.postData.contents;
+  if (typeof contents !== 'string' || contents.length > 12000) throw new Error('Invalid request');
+  const input = JSON.parse(contents);
+  const action = input && input.action;
+  const fields = action === 'createIssue' ? ['email', 'title', 'description'] : ['issueNumber', 'direction'];
+  const common = ['action', 'repo', 'requestId', 'visitorId'];
+  if ((action !== 'createIssue' && action !== 'castVote') ||
+      Object.keys(input).some(key => !common.concat(fields).includes(key))) throw new Error('Invalid action or fields');
+  if (typeof input.repo !== 'string' || !/^[a-z0-9_.-]{1,100}$/i.test(input.repo) ||
+      !config.repos.includes(input.repo.toLowerCase()) ||
+      typeof input.requestId !== 'string' || !UUID.test(input.requestId) ||
+      typeof input.visitorId !== 'string' || !UUID.test(input.visitorId)) throw new Error('Invalid identifiers');
+  const request = {
+    action, repo: input.repo.toLowerCase(), requestId: input.requestId.toLowerCase(), visitorId: input.visitorId.toLowerCase()
+  };
+  if (action === 'castVote') {
+    if (!Number.isSafeInteger(input.issueNumber) || input.issueNumber < 1 ||
+        !['up', 'down'].includes(input.direction)) throw new Error('Invalid vote');
+    return Object.assign(request, { issueNumber: input.issueNumber, direction: input.direction });
+  }
+  if (fields.some(key => typeof input[key] !== 'string')) throw new Error('Invalid form');
+  const email = input.email.trim();
+  const title = input.title.trim();
+  const description = input.description.trim();
+  if (!title || title.length > 120 || description.length > 5000 || email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Invalid form values');
+  return Object.assign(request, { email, title, description });
+}
+
+function openLedger(sheetId) {
+  const book = SpreadsheetApp.openById(sheetId);
+  let sheet = book.getSheetByName(LEDGER_NAME);
+  if (!sheet) {
+    sheet = book.insertSheet(LEDGER_NAME);
+    sheet.appendRow(COLUMNS);
+  }
+  return sheet;
+}
+
+function overLimit(rows, request) {
+  const minute = 60000;
+  const now = Date.now();
+  const recent = rows.filter(row => row[COL.action] === request.action && now - Number(row[COL.time]) < 10 * minute);
+  const personal = recent.filter(row => row[COL.visitor] === request.visitorId);
+  if (request.action === 'createIssue') {
+    return recent.length >= 10 || personal.filter(row => now - Number(row[COL.time]) < minute).length >= 1;
+  }
+  return recent.length >= 100 || personal.length >= 20;
+}
+
+function appendRecord(sheet, request, fingerprint, issue, score, state) {
+  const asText = value => value ? "'" + value : '';
+  sheet.appendRow([new Date(), request.repo, request.visitorId, request.requestId, request.action,
+    issue, score, state, asText(request.email), asText(request.title), asText(request.description),
+    request.direction || '', fingerprint]);
+  SpreadsheetApp.flush();
+  return sheet.getLastRow();
+}
+
+function createIssue(sheet, config, request, previous, fingerprint) {
+  if (previous) {
+    if (previous[COL.state] === 'confirmed') return { status: 'ok', number: previous[COL.issue] };
+    if (previous[COL.state] === 'rejected') return { status: 'error', message: 'GitHub rejected this submission.' };
+    return { status: 'pending', message: 'Submission is awaiting confirmation. Check again with the same request.' };
+  }
+  const row = appendRecord(sheet, request, fingerprint, '', '', 'pending');
+  const body = (request.description || request.title) + '\n\n---\n*Submitted via Public Issue Tracker*' +
+    '\n<!-- voting-board-request: ' + request.requestId + ' -->';
+  const result = github(config, request.repo, '/issues', 'post', { title: request.title, body });
+  if (result.status === 201 && Number.isSafeInteger(result.body.number)) {
+    sheet.getRange(row, COL.issue + 1, 1, 3).setValues([[result.body.number, '', 'confirmed']]);
+    SpreadsheetApp.flush();
+    return { status: 'ok', number: result.body.number };
+  }
+  if ([400, 401, 403, 404, 410, 422].includes(result.status)) {
+    sheet.getRange(row, COL.state + 1).setValue('rejected');
+    SpreadsheetApp.flush();
+    return { status: 'error', message: 'GitHub rejected this submission.' };
+  }
+  return { status: 'pending', message: 'Submission is awaiting confirmation. Check again with the same request.' };
+}
+
+function castVote(sheet, config, request, rows, previous, fingerprint) {
+  const votes = rows.filter(row => row[COL.action] === 'castVote' && row[COL.repo] === request.repo &&
+    row[COL.issue] === request.issueNumber && row[COL.state] === 'accepted');
+  const recorded = previous || votes.find(row => row[COL.visitor] === request.visitorId);
+  const latest = votes[votes.length - 1];
+  const path = '/issues/' + request.issueNumber;
+  const issue = requireSuccess(github(config, request.repo, path, 'get'));
+  if (issue.pull_request || issue.state !== 'open') return { status: 'error', message: 'This issue is closed to voting.' };
+
+  const existing = issue.labels.map(label => label.name).filter(name => VOTE_LABEL.test(name));
+  let score;
+  if (recorded) {
+    score = latest[COL.score];
+  } else {
+    if (!latest && existing.length > 1) return { status: 'retry', message: 'This vote count is being reconciled.' };
+    const base = latest ? latest[COL.score] : existing.length ? Number(existing[0].match(VOTE_LABEL)[1]) : 0;
+    score = base + (request.direction === 'up' ? 1 : -1);
+    if (!Number.isSafeInteger(score)) return { status: 'error', message: 'This score needs review.' };
+    appendRecord(sheet, request, fingerprint, request.issueNumber, score, 'accepted');
+  }
+
+  const direction = recorded ? recorded[COL.direction] : request.direction;
+  try {
+    projectVote(config, request.repo, path, existing, score);
+  } catch (err) {
+    return { status: 'pending', score, direction, message: 'Your vote was recorded. Check again to sync it with GitHub.' };
+  }
+  return { status: 'ok', score, direction };
+}
+
+function projectVote(config, repo, path, existing, score) {
+  const name = 'votes: ' + score;
+  if (!existing.includes(name)) {
+    const label = github(config, repo, '/labels/' + encodeURIComponent(name), 'get');
+    if (label.status === 404) {
+      const created = github(config, repo, '/labels', 'post', { name, color: 'DDEEFF', description: 'Net community votes' });
+      if (created.status !== 422) requireSuccess(created);
+    } else {
+      requireSuccess(label);
+    }
+    const labels = requireSuccess(github(config, repo, path + '/labels', 'post', { labels: [name] }));
+    if (!labels.some(label => label.name === name)) throw new Error('Vote label was not added');
+  }
+  for (const old of existing.filter(label => label !== name)) {
+    const removed = github(config, repo, path + '/labels/' + encodeURIComponent(old), 'delete');
+    if (removed.status !== 404) requireSuccess(removed);
+  }
+}
+
+function github(config, repo, path, method, body) {
+  const options = {
+    method, muteHttpExceptions: true, followRedirects: false,
+    headers: {
+      Authorization: 'Bearer ' + config.token,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    }
+  };
+  if (body !== undefined) {
+    options.contentType = 'application/json';
+    options.payload = JSON.stringify(body);
+  }
+  const response = UrlFetchApp.fetch('https://api.github.com/repos/' + config.owner + '/' + repo + path, options);
+  const content = response.getContentText();
+  return { status: response.getResponseCode(), body: content ? JSON.parse(content) : null };
+}
+
+function requireSuccess(result) {
+  if (result.status < 200 || result.status >= 300) throw new Error('GitHub request failed');
+  return result.body;
+}
+
+function respond(result) {
+  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
 }
