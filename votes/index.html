@@ -2,6 +2,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Issue Tracker & Feature Voting</title>
@@ -55,6 +56,7 @@
       gap: 12px;
       flex-wrap: wrap;
     }
+    #project-name { min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; font-weight: 600; }
     .submit-issue { justify-self: start; }
     @media (min-width: 38rem) {
       header {
@@ -161,6 +163,20 @@
     .issue-meta { font-size: 0.8rem; color: var(--muted); }
     .issue-meta a { color: inherit; text-decoration: none; }
     .issue-meta a:hover { text-decoration: underline; }
+    .busy::before {
+      content: "";
+      display: inline-block;
+      width: .8em;
+      height: .8em;
+      margin-right: .45em;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: board-spin .8s linear infinite;
+    }
+    @keyframes board-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .busy::before { animation: none; } }
+    .vote-status { display: block; max-width: 10rem; font-size: .75rem; color: var(--muted); }
     #status { text-align: center; color: var(--muted); padding: 40px 0; }
   </style>
 </head>
@@ -171,8 +187,7 @@
       <p style="margin:4px 0 0; color:var(--muted); font-size:0.9rem;">Vote on issues you’d like us to work on next.</p>
     </div>
     <div class="toolbar">
-      <label for="project-select" style="font-size:0.85rem; color:var(--muted); font-weight:600;">Project:</label>
-      <select id="project-select" onchange="switchProject(this.value)"></select>
+      <span id="project-name"></span>
       <label for="sort-select" style="font-size:0.85rem; color:var(--muted); font-weight:600;">Sort by</label>
       <select id="sort-select">
         <option value="browse">Browse to vote</option>
@@ -184,6 +199,8 @@
     <button class="btn submit-issue" onclick="toggleForm()">+ Submit New Issue</button>
   </header>
 
+  <p id="write-status" role="status" hidden>Voting and submissions are unavailable in this preview.</p>
+  <p id="submitted-status" role="status"></p>
   <div id="submit-panel">
     <h3 id="form-heading" style="margin-top:0;">Submit a New Issue</h3>
     <form id="issue-form" onsubmit="submitIssue(event)">
@@ -191,7 +208,7 @@
 
       <div class="form-group">
         <label for="issue-email">Your Email (required, kept private)</label>
-        <input type="email" id="issue-email" required placeholder="you@example.com" />
+        <input type="email" id="issue-email" required maxlength="254" autocomplete="email" placeholder="you@example.com" />
       </div>
       <div class="form-group">
         <label for="issue-title">Title (required)</label>
@@ -199,17 +216,17 @@
       </div>
       <div class="form-group">
         <label for="issue-desc">Details</label>
-        <textarea id="issue-desc" rows="4" placeholder="Steps to reproduce or additional context..."></textarea>
+        <textarea id="issue-desc" rows="4" maxlength="5000" placeholder="Steps to reproduce or additional context..."></textarea>
       </div>
       <div style="display:flex; gap:10px;">
         <button type="submit" id="submit-btn" class="btn">Post Issue</button>
         <button type="button" class="btn btn-secondary" onclick="toggleForm()">Cancel</button>
       </div>
-      <p id="form-msg" style="margin:10px 0 0; font-size:0.9rem; color:var(--muted);"></p>
+      <p id="form-msg" role="status" style="margin:10px 0 0; font-size:0.9rem; color:var(--muted);"></p>
     </form>
   </div>
 
-  <div id="status">Loading issues...</div>
+  <div id="status" class="busy" role="status">Loading issues...</div>
   <div id="issues-list"></div>
   <script>
     var PROXY_URL = CONFIG.PROXY_URL;
@@ -217,34 +234,19 @@
     var PROJECTS = CONFIG.PROJECTS;
 
     var params = new URLSearchParams(window.location.search);
-    var requestedRepo = params.get("repo");
-    var REPO = requestedRepo || PROJECTS[0].repo;
+    var REPO = params.get("repo") || PROJECTS[0].repo;
+    var project = PROJECTS.find(function(p) { return p.repo === REPO; });
+    var projectName = project ? project.label : REPO;
 
-    var selectEl = document.getElementById("project-select");
-    var foundInList = false;
-    PROJECTS.forEach(function(p) {
-      var opt = document.createElement("option");
-      opt.value = p.repo;
-      opt.textContent = p.label;
-      if (p.repo === REPO) {
-        opt.selected = true;
-        foundInList = true;
-      }
-      selectEl.appendChild(opt);
-    });
-
-    if (requestedRepo && !foundInList) {
-      var customOpt = document.createElement("option");
-      customOpt.value = requestedRepo;
-      customOpt.textContent = requestedRepo;
-      customOpt.selected = true;
-      selectEl.appendChild(customOpt);
-    }
-
-    var formOpenedAt = 0;
+    var pendingSubmission = null;
+    var visitorId = readLocal("issue_board_visitor", null) || crypto.randomUUID();
+    writeLocal("issue_board_visitor", visitorId);
+    var votesInFlight = new Set();
+    var pendingVotes = readLocal("issue_pending_" + GITHUB_OWNER + "_" + REPO, {});
+    document.getElementById("write-status").hidden = Boolean(PROXY_URL);
+    document.getElementById("submit-btn").disabled = !PROXY_URL;
     var cachedIssues = [];
     var loadSequence = 0;
-    var preferencesByRepo = new Map();
     var sortEl = document.getElementById("sort-select");
     var preference = loadSortPreference();
     var relativeAge = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
@@ -258,17 +260,9 @@
 
     function updateHeaderLinks() {
       var ghWebHost = ["github", "com"].join(".");
+      document.getElementById("project-name").textContent = projectName;
       document.getElementById("repo-issues-link").href = "https://" + ghWebHost + "/" + GITHUB_OWNER + "/" + REPO + "/issues";
-      document.getElementById("form-heading").textContent = "Submit a New Issue (" + REPO + ")";
-    }
-
-    function switchProject(newRepo) {
-      REPO = newRepo;
-      preference = loadSortPreference();
-      sortEl.value = preference.view;
-      window.history.replaceState({}, "", window.location.pathname + "?repo=" + encodeURIComponent(REPO));
-      updateHeaderLinks();
-      loadIssues();
+      document.getElementById("form-heading").textContent = "Submit a New Issue (" + projectName + ")";
     }
 
     function sortPreferenceKey() {
@@ -276,15 +270,12 @@
     }
 
     function loadSortPreference() {
-      if (preferencesByRepo.has(REPO)) return preferencesByRepo.get(REPO);
       var saved;
       try { saved = JSON.parse(localStorage.getItem(sortPreferenceKey())); } catch {}
-      var state = {
+      return {
         view: saved && ["browse", "top", "newest"].includes(saved.view) ? saved.view : "browse",
         browseOrder: saved && Array.isArray(saved.browseOrder) ? saved.browseOrder.filter(Number.isInteger) : null
       };
-      preferencesByRepo.set(REPO, state);
-      return state;
     }
 
     function saveSortPreference() {
@@ -342,19 +333,28 @@
       meta.append(" · ", time);
     }
 
-    function getVotedMap() {
-      return JSON.parse(localStorage.getItem("voted_" + GITHUB_OWNER + "_" + REPO) || "{}");
+    function readLocal(key, fallback) {
+      try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
     }
 
-    function saveVotedMap(map) {
-      localStorage.setItem("voted_" + GITHUB_OWNER + "_" + REPO, JSON.stringify(map));
+    function writeLocal(key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+    }
+
+    var votedKey = "voted_" + GITHUB_OWNER + "_" + REPO;
+
+    function getVotedMap() {
+      return readLocal(votedKey, {});
+    }
+
+    function savePendingVotes() {
+      writeLocal("issue_pending_" + GITHUB_OWNER + "_" + REPO, pendingVotes);
     }
 
     function toggleForm() {
       var panel = document.getElementById("submit-panel");
       var isHidden = panel.style.display === "none" || panel.style.display === "";
       panel.style.display = isHidden ? "block" : "none";
-      if (isHidden) formOpenedAt = Date.now();
     }
 
     function splitIssueDescription(description) {
@@ -376,6 +376,8 @@
       var listEl = document.getElementById("issues-list");
       statusEl.style.display = "block";
       statusEl.textContent = "Loading issues...";
+      statusEl.classList.add("busy");
+      listEl.setAttribute("aria-busy", "true");
       listEl.innerHTML = "";
       cachedIssues = [];
 
@@ -400,11 +402,12 @@
               description: cleanBody === item.title ? "" : cleanBody,
               createdAt: Date.parse(item.created_at) || 0,
               score: score,
-              labels: labels.map(function(l) { return l.name; }),
               url: item.html_url
             };
           });
 
+        statusEl.classList.remove("busy");
+        listEl.setAttribute("aria-busy", "false");
         statusEl.style.display = "none";
         if (cachedIssues.length === 0) {
           statusEl.style.display = "block";
@@ -424,7 +427,7 @@
           var upBtn = document.createElement("button");
           upBtn.className = "vote-btn" + (userVote === "up" ? " voted-up" : "");
           upBtn.textContent = "▲";
-          upBtn.disabled = !!userVote;
+          upBtn.disabled = !PROXY_URL || !!userVote || votesInFlight.has(issue.number);
           upBtn.onclick = function() { castVote(issue.number, "up", upBtn); };
 
           var scoreSpan = document.createElement("span");
@@ -435,12 +438,23 @@
           var downBtn = document.createElement("button");
           downBtn.className = "vote-btn" + (userVote === "down" ? " voted-down" : "");
           downBtn.textContent = "▼";
-          downBtn.disabled = !!userVote;
+          downBtn.disabled = !PROXY_URL || !!userVote || votesInFlight.has(issue.number);
           downBtn.onclick = function() { castVote(issue.number, "down", downBtn); };
 
           voteBox.appendChild(upBtn);
           voteBox.appendChild(scoreSpan);
           voteBox.appendChild(downBtn);
+
+          var voteStatus = document.createElement("span");
+          voteStatus.className = "vote-status";
+          voteStatus.setAttribute("role", "status");
+          if (votesInFlight.has(issue.number)) {
+            voteStatus.classList.add("busy");
+            voteStatus.textContent = "Saving vote…";
+          } else if (pendingVotes[issue.number] && !userVote) {
+            voteStatus.textContent = "Vote pending. Tap a vote button to check.";
+          }
+          voteBox.appendChild(voteStatus);
 
           var content = document.createElement("div");
           content.className = "issue-content";
@@ -491,106 +505,128 @@
         sortIssueCards();
       } catch (err) {
         if (sequence !== loadSequence) return;
+        statusEl.classList.remove("busy");
+        listEl.setAttribute("aria-busy", "false");
+        statusEl.style.display = "block";
         statusEl.textContent = "Failed to load issues from GitHub.";
         console.error(err);
       }
     }
 
-    async function submitIssue(e) {
-      e.preventDefault();
-      var msgEl = document.getElementById("form-msg");
-      var btn = document.getElementById("submit-btn");
-
-      if (document.getElementById("hp-website").value !== "") return;
-      if (Date.now() - formOpenedAt < 3000) {
-        msgEl.textContent = "Please review your submission briefly before posting.";
-        return;
-      }
-      var lastPost = Number(localStorage.getItem("last_issue_post") || 0);
-      if (Date.now() - lastPost < 60000) {
-        msgEl.textContent = "Please wait 1 minute before submitting another issue.";
-        return;
-      }
-
-      var email = document.getElementById("issue-email").value.trim();
-      var title = document.getElementById("issue-title").value.trim();
-      var desc = document.getElementById("issue-desc").value.trim();
-
-      btn.disabled = true;
-      msgEl.textContent = "Submitting to GitHub...";
-
-      var postBody = {
-        repo: REPO,
-        path: "issues",
-        method: "post",
-        honeypot: "",
-        reporterEmail: email,
-        body: {
-          title: title,
-          body: (desc || title) + "\n\n---\n*Submitted via Public Issue Tracker*",
-          labels: ["votes: 0"]
-        }
-      };
-
+    async function sendWrite(request) {
+      var controller = new AbortController();
+      var timeout = setTimeout(function() { controller.abort(); }, 15000);
       try {
-        var res = await fetch(PROXY_URL, {
+        var response = await fetch(PROXY_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(postBody)
+          body: JSON.stringify(request),
+          signal: controller.signal
         });
-        var data = await res.json();
-        if (!data.number) throw new Error(data.message || "Failed to create issue");
-
-        localStorage.setItem("last_issue_post", String(Date.now()));
-        document.getElementById("issue-form").reset();
-        toggleForm();
-        msgEl.textContent = "";
-        loadIssues();
-      } catch (err) {
-        msgEl.textContent = "Error: " + err.message;
+        if (!response.ok) throw new Error("Request not confirmed");
+        return await response.json();
+      } catch {
+        return { status: "pending", message: "The request has not been confirmed. Check again to retry safely." };
       } finally {
-        btn.disabled = false;
+        clearTimeout(timeout);
       }
     }
 
-    async function castVote(number, direction, btnEl) {
-      var votedItems = getVotedMap();
-      if (votedItems[number]) return;
+    async function submitIssue(e) {
+      e.preventDefault();
+      var msg = document.getElementById("form-msg");
+      var btn = document.getElementById("submit-btn");
+      var form = document.getElementById("issue-form");
+      if (!PROXY_URL || btn.disabled || form.elements.website.value) return;
 
-      var scoreEl = document.getElementById("score-" + number);
-      var newScore = Number(scoreEl.textContent) + (direction === "up" ? 1 : -1);
-      scoreEl.textContent = newScore;
-
-      btnEl.parentElement.querySelectorAll("button").forEach(function(b) { b.disabled = true; });
-      btnEl.classList.add(direction === "up" ? "voted-up" : "voted-down");
-
-      votedItems[number] = direction;
-      saveVotedMap(votedItems);
-
-      var issueObj = cachedIssues.find(function(i) { return i.number === number; });
-      if (issueObj) {
-        issueObj.score = newScore;
-        if (preference.view === "top") sortIssueCards();
-      }
-      var existingLabels = issueObj ? issueObj.labels : [];
-      var otherLabels = existingLabels.filter(function(l) { return !/^votes:\s*-?\d+$/i.test(l); });
-      otherLabels.push("votes: " + newScore);
-
-      var patchBody = {
-        repo: REPO,
-        path: "issues/" + number,
-        method: "patch",
-        body: { labels: otherLabels }
+      var fields = ["issue-email", "issue-title", "issue-desc"].map(function(id) { return document.getElementById(id); });
+      pendingSubmission ??= {
+        action: "createIssue", repo: REPO, requestId: crypto.randomUUID(), visitorId: visitorId,
+        email: fields[0].value.trim(), title: fields[1].value.trim(), description: fields[2].value.trim()
       };
 
-      try {
-        await fetch(PROXY_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(patchBody)
-        });
-      } catch (err) {
-        console.error("Vote sync failed:", err);
+      fields.forEach(function(field) { field.readOnly = true; });
+      btn.disabled = true;
+      btn.classList.add("busy");
+      btn.textContent = "Submitting…";
+      msg.textContent = "Waiting for GitHub to confirm the issue.";
+      var result = await sendWrite(pendingSubmission);
+      btn.classList.remove("busy");
+      btn.disabled = false;
+      if (result.status === "ok" && Number.isSafeInteger(result.number)) {
+        var confirmation = document.getElementById("submitted-status");
+        var issueLink = document.createElement("a");
+        issueLink.href = "https://github.com/" + GITHUB_OWNER + "/" + encodeURIComponent(REPO) + "/issues/" + result.number;
+        issueLink.textContent = "GitHub #" + result.number;
+        confirmation.replaceChildren("Issue submitted. ", issueLink);
+        pendingSubmission = null;
+        fields.forEach(function(field) { field.readOnly = false; });
+        form.reset();
+        document.getElementById("submit-panel").style.display = "none";
+        document.querySelector(".submit-issue").focus();
+        msg.textContent = "";
+        btn.textContent = "Post Issue";
+        loadIssues();
+        return;
+      }
+      msg.textContent = result.message || "GitHub has not confirmed the submission.";
+      if (result.status === "error") {
+        pendingSubmission = null;
+        fields.forEach(function(field) { field.readOnly = false; });
+      }
+      btn.textContent = pendingSubmission ? "Check submission" : "Post Issue";
+    }
+
+    async function castVote(number, direction, btn) {
+      var voted = getVotedMap();
+      if (!PROXY_URL || voted[number] || votesInFlight.has(number)) return;
+      var controls = btn.parentElement;
+      var status = controls.querySelector(".vote-status");
+      var buttons = controls.querySelectorAll("button");
+      var request = pendingVotes[number] ?? {
+        action: "castVote", repo: REPO, issueNumber: number, direction, requestId: crypto.randomUUID(), visitorId
+      };
+      pendingVotes[number] = request;
+      savePendingVotes();
+      votesInFlight.add(number);
+
+      buttons.forEach(function(button) { button.disabled = true; });
+      status.classList.add("busy");
+      status.textContent = "Saving vote…";
+      var result = await sendWrite(request);
+      votesInFlight.delete(number);
+      status.classList.remove("busy");
+      if (result.status === "ok" && Number.isSafeInteger(result.score) && ["up", "down"].includes(result.direction)) {
+        voted = getVotedMap();
+        voted[number] = result.direction;
+        writeLocal(votedKey, voted);
+        delete pendingVotes[number];
+        savePendingVotes();
+        var issue = cachedIssues.find(function(item) { return item.number === number; });
+        if (issue) {
+          issue.score = result.score;
+          issue.card.querySelector(".score").textContent = result.score;
+          issue.card.querySelectorAll(".vote-btn").forEach(function(button, index) {
+            button.disabled = true;
+            button.classList.toggle(index === 0 ? "voted-up" : "voted-down", index === (result.direction === "up" ? 0 : 1));
+          });
+          var currentStatus = issue.card.querySelector(".vote-status");
+          currentStatus.classList.remove("busy");
+          currentStatus.textContent = "Vote recorded.";
+          if (preference.view === "top") sortIssueCards();
+        }
+        return;
+      }
+      if (result.status === "error") {
+        delete pendingVotes[number];
+        savePendingVotes();
+      }
+      var currentIssue = cachedIssues.find(function(item) { return item.number === number; });
+      if (currentIssue) {
+        var currentStatus = currentIssue.card.querySelector(".vote-status");
+        currentStatus.classList.remove("busy");
+        currentStatus.textContent = result.message || "Vote not confirmed. Tap a vote button to check.";
+        currentIssue.card.querySelectorAll(".vote-btn").forEach(function(button) { button.disabled = false; });
       }
     }
 
