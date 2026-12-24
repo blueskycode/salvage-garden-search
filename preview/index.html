@@ -61,6 +61,8 @@
   .search-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .35rem .5rem; }
   .search-row label { grid-column: 1 / -1; font-weight: 650; }
   .search-row button[type="submit"] { color: var(--surface); background: var(--accent); border-color: var(--accent); font-weight: 650; }
+  .sort-row { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .75rem; margin-block: .75rem; }
+  .sort-row select { width: auto; max-width: 100%; }
   #query { min-width: 0; }
   .controls { display: flex; gap: .75rem; flex-wrap: wrap; }
   .controls > .filter { flex: 1 1 11rem; min-width: 0; position: relative; margin: 0; }
@@ -189,8 +191,15 @@
         </details>
       </div>
     </details>
+    <div class="sort-row">
+      <label for="result-sort">Sort results</label>
+      <select id="result-sort">
+        <option value="relevance">Relevance</option>
+        <option value="title">A–Z</option>
+      </select>
+    </div>
   </form>
-  <p class="note">Search results are ordered by relevance. With no search terms, results are listed A–Z.</p>
+  <p class="note">Relevance uses A–Z when there’s no search term.</p>
   <details id="coverage" class="disclosure">
     <summary>Feedback and About</summary>
     <p><a href="https://blueskycode.github.io/salvage-garden-search/preview/votes/?repo=salvage-garden-search" target="_blank" rel="noopener noreferrer">Send feedback</a></p>
@@ -198,7 +207,7 @@
     <p>Images may show a file, a related part, or the finished design. Open the original page for downloads or instructions.</p>
     <p>Dates come from the source when available. A publisher is the account or group credited by the source, which may not own the design.</p>
     <p><button type="button" id="local-preview">Preview a local STL</button></p>
-    <p class="note">Site version: <code id="site-version">b765872f0bb9</code></p>
+    <p class="note">Site version: <code id="site-version">02e82b37a72e</code></p>
   </details>
   <p id="count" role="status" aria-live="polite" tabindex="-1"></p>
   <div id="results"></div>
@@ -568,7 +577,7 @@
       ]],
       ["Sources and making", [
         ["Source", sourceLabels[entry.source] || entry.source],
-        ...(listing ? [[`${listing.scope} check`, listingAccess, listing.source_url, "Open source listing"]] : []),
+        ...(listing ? [["Source listing check", listingAccess, listing.source_url, "Open source listing"]] : []),
         ["Original link", entry.url, entry.url, "Open original"],
         ["Publisher / owner", entry.publisher === "Owner hidden in public listing" ? "" : entry.publisher],
         ["Designer credit"],
@@ -729,6 +738,8 @@
     return 6;
   }
 
+  const resultSort = document.getElementById("result-sort");
+
   function render() {
     const phrase = normalize(query.value);
     const terms = phrase ? phrase.split(" ") : [];
@@ -743,11 +754,12 @@
       return [key, values];
     });
     activeFilters.textContent = activeCount ? `(${activeCount} active)` : "";
-    const matches = searchIndex
-      .filter(({ entry, searchable }) => terms.every(term => searchable.includes(term)) &&
-        selected.every(([key, values]) => !values.size || values.has(filterValue(entry, key))))
-      .map(item => ({ entry: item.entry, rank: searchRank(item, phrase, terms) }))
-      .sort((left, right) => left.rank - right.rank);
+    let matches = searchIndex.filter(({ entry, searchable }) => terms.every(term => searchable.includes(term)) &&
+      selected.every(([key, values]) => !values.size || values.has(filterValue(entry, key))));
+    if (phrase && resultSort.value === "relevance") {
+      matches = matches.map(item => ({ entry: item.entry, rank: searchRank(item, phrase, terms) }))
+        .sort((left, right) => left.rank - right.rank);
+    }
     count.textContent = `${matches.length} of ${entries.length} results`;
     results.replaceChildren(...matches.map(({ entry }) => card(entry)));
     if (!matches.length) {
