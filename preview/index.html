@@ -193,11 +193,13 @@
     </details>
     <div class="sort-row">
       <label for="result-sort">Sort results</label>
-      <select id="result-sort">
+      <select id="result-sort" aria-describedby="sort-date-note">
         <option value="relevance">Relevance</option>
         <option value="title">A–Z</option>
+        <option value="newest">Newest</option>
       </select>
     </div>
+    <p class="note" id="sort-date-note">Not all items have dates. Newest puts items without a complete date last.</p>
   </form>
   <p class="note">Relevance uses A–Z when there’s no search term.</p>
   <details id="coverage" class="disclosure">
@@ -207,7 +209,7 @@
     <p>Images may show a file, a related part, or the finished design. Open the original page for downloads or instructions.</p>
     <p>Dates come from the source when available. A publisher is the account or group credited by the source, which may not own the design.</p>
     <p><button type="button" id="local-preview">Preview a local STL</button></p>
-    <p class="note">Site version: <code id="site-version">02e82b37a72e</code></p>
+    <p class="note">Site version: <code id="site-version">00793ca9480b</code></p>
   </details>
   <p id="count" role="status" aria-live="polite" tabindex="-1"></p>
   <div id="results"></div>
@@ -516,6 +518,20 @@
     return match ? [[match[1], match[2].replace(" (Drive display)", "")]] : [["Date", date]];
   }
 
+  const monthNames = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  function completeDate(value) {
+    const date = value.split(" · ", 1)[0].trim();
+    const iso = date.match(/^([1-9]\d{3})-(\d{2})-(\d{2})$/);
+    const written = date.match(/^(\d{1,2}) (Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?) ([1-9]\d{3})$/i);
+    if (!iso && !written) return 0;
+    const year = Number(iso ? iso[1] : written[3]);
+    const month = iso ? Number(iso[2]) : monthNames.indexOf(written[2].slice(0, 3).toLowerCase()) + 1;
+    const day = Number(iso ? iso[3] : written[1]);
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return 0;
+    return year * 10000 + month * 100 + day;
+  }
+
   const cardDetailsDialog = document.getElementById("card-details-dialog");
   const cardDetailsFields = document.getElementById("card-details-fields");
   let cardDetailsTrigger = null;
@@ -725,7 +741,8 @@
     const searchable = normalize(["title", "description", "source", "category", "kind",
       "format", "version", "date", "publisher", "location", "bundle"]
       .map(key => entry[key] || "").concat(sourceLabels[entry.source] || "", kindLabels[entry.kind] || "").join(" "));
-    return { entry, title, searchable, titleWords: title.split(" "), words: searchable.split(" ") };
+    const newestDate = Math.max(0, ...dateFields(entry.date).map(([, value]) => completeDate(value)));
+    return { entry, title, searchable, titleWords: title.split(" "), words: searchable.split(" "), newestDate };
   });
 
   function searchRank(item, phrase, terms) {
@@ -756,7 +773,9 @@
     activeFilters.textContent = activeCount ? `(${activeCount} active)` : "";
     let matches = searchIndex.filter(({ entry, searchable }) => terms.every(term => searchable.includes(term)) &&
       selected.every(([key, values]) => !values.size || values.has(filterValue(entry, key))));
-    if (phrase && resultSort.value === "relevance") {
+    if (resultSort.value === "newest") {
+      matches.sort((left, right) => right.newestDate - left.newestDate);
+    } else if (phrase && resultSort.value === "relevance") {
       matches = matches.map(item => ({ entry: item.entry, rank: searchRank(item, phrase, terms) }))
         .sort((left, right) => left.rank - right.rank);
     }
