@@ -210,15 +210,18 @@
         </details>
       </div>
     </details>
-    <div class="sort-row">
-      <label for="result-sort">Sort results</label>
-      <select id="result-sort" aria-describedby="sort-date-note">
-        <option value="relevance">Relevance</option>
-        <option value="title">A–Z</option>
-        <option value="newest">Newest</option>
-      </select>
-    </div>
-    <p class="note" id="sort-date-note">Newest puts items without a complete date last; Relevance uses A–Z when there’s no search term.</p>
+    <details id="sort-section" class="disclosure">
+      <summary>Sort results <span id="active-sort" class="filter-selection">(Relevance)</span></summary>
+      <div class="sort-row">
+        <label for="result-sort">Sort by</label>
+        <select id="result-sort" aria-describedby="sort-date-note">
+          <option value="relevance">Relevance</option>
+          <option value="title">A–Z</option>
+          <option value="newest">Newest</option>
+        </select>
+      </div>
+      <p class="note" id="sort-date-note">Newest puts items without a complete date last; Relevance uses A–Z when there’s no search term.</p>
+    </details>
   </form>
   <details id="coverage" class="disclosure">
     <summary>Feedback and About</summary>
@@ -227,7 +230,7 @@
     <p>Images may show a file, a related part, or the finished design. Open the original page for downloads or instructions.</p>
     <p>Dates come from the source when available. A publisher is the account or group credited by the source, which may not own the design.</p>
     <p><button type="button" id="local-preview">Preview a local STL</button></p>
-    <p class="note">Site version: <code id="site-version">e36b72be9b54</code></p>
+    <p class="note">Site version: <code id="site-version">b6f0508eef92</code></p>
   </details>
   <p id="count" role="status" aria-live="polite" tabindex="-1"></p>
   <div id="results"></div>
@@ -789,8 +792,11 @@
   }
 
   const resultSort = document.getElementById("result-sort");
+  const sortSection = document.getElementById("sort-section");
+  const activeSort = document.getElementById("active-sort");
 
   function render() {
+    activeSort.textContent = `(${resultSort.selectedOptions[0].text})`;
     const phrase = normalize(query.value);
     const terms = phrase ? phrase.split(" ") : [];
     let activeCount = 0;
@@ -842,6 +848,7 @@
   });
   form.addEventListener("reset", () => {
     filterSection.open = false;
+    sortSection.open = false;
     for (const [, menu] of filters) menu.open = false;
     setTimeout(render, 0);
   });
