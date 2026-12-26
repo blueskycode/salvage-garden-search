@@ -15,10 +15,16 @@
       PROXY_URL: "https://script.google.com/macros/s/AKfycbyO7_yV_I_46SrFESjwqRzLdJeXQBLk_iLSqpFlO1e7-c2eU4jEUaG_QjnyM58enS8/exec",
       GITHUB_OWNER: "blueskycode",
       PROJECTS: [
-        { repo: "salvage-garden-search", label: "Salvage Garden Search" },
-        { repo: "braillerap-editor", label: "Salvage Garden Braillerap Editor" }
-        // Add more projects below (separate with commas):
-        // , { repo: "second-repo", label: "Second App" }
+        {
+          repo: "salvage-garden-search", label: "Salvage Garden Search",
+          liveUrl: "https://blueskycode.github.io/salvage-garden-search/",
+          previewUrl: "https://blueskycode.github.io/salvage-garden-search/preview/"
+        },
+        {
+          repo: "braillerap-editor", label: "Salvage Garden Braillerap Editor",
+          liveUrl: "https://blueskycode.github.io/braillerap-editor/",
+          previewUrl: "https://blueskycode.github.io/braillerap-editor/preview/"
+        }
       ]
     };
     // ==========================================
@@ -58,6 +64,7 @@
       flex-wrap: wrap;
     }
     #project-name { min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; font-weight: 600; }
+    #project-name:any-link { color: var(--primary); text-underline-offset: .15em; }
     .submit-issue { justify-self: start; }
     @media (min-width: 38rem) {
       header {
@@ -214,7 +221,7 @@
       <p style="margin:4px 0 0; color:var(--muted); font-size:0.9rem;">Vote on issues you’d like us to work on next.</p>
     </div>
     <div class="toolbar">
-      <span id="project-name"></span>
+      <a id="project-name"></a>
       <label for="sort-select" style="font-size:0.85rem; color:var(--muted); font-weight:600;">Sort by</label>
       <select id="sort-select">
         <option value="browse">Browse to vote</option>
@@ -299,7 +306,13 @@
 
     function updateHeaderLinks() {
       var ghWebHost = ["github", "com"].join(".");
-      document.getElementById("project-name").textContent = projectName;
+      var projectLink = document.getElementById("project-name");
+      projectLink.textContent = projectName;
+      if (project) {
+        // The preview banner is removed when this page is promoted.
+        var applicationUrl = document.getElementById("live-votes-link") ? project.previewUrl : project.liveUrl;
+        if (applicationUrl) projectLink.href = applicationUrl;
+      }
       document.getElementById("repo-issues-link").href = "https://" + ghWebHost + "/" + GITHUB_OWNER + "/" + REPO + "/issues";
       document.getElementById("form-heading").textContent = "Submit a New Issue (" + projectName + ")";
     }
