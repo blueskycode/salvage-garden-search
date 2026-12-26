@@ -199,21 +199,11 @@
   </style>
 </head>
 <body>
-  <aside aria-label="Deployment preview" style="margin-bottom: 16px;">
+  <aside id="deployment-preview" aria-label="Deployment preview" style="margin-bottom: 16px;">
     <p style="margin: 0;">
       <strong>Preview — not yet live.</strong>
-      <a id="live-votes-link" class="gh-link" href="../../votes/">Open the live voting board</a>
-      <span>Votes and submissions are live.</span>
+      <span>Votes and submissions affect the same GitHub issues as the live board.</span>
     </p>
-    <script>
-      var liveVotesLink = document.getElementById("live-votes-link");
-      var previewRepo = new URLSearchParams(window.location.search).get("repo");
-      if (previewRepo) {
-        var liveVotesUrl = new URL(liveVotesLink.href);
-        liveVotesUrl.searchParams.set("repo", previewRepo);
-        liveVotesLink.href = liveVotesUrl.href;
-      }
-    </script>
   </aside>
   <header>
     <div class="header-intro">
@@ -310,7 +300,7 @@
       projectLink.textContent = projectName;
       if (project) {
         // The preview banner is removed when this page is promoted.
-        var applicationUrl = document.getElementById("live-votes-link") ? project.previewUrl : project.liveUrl;
+        var applicationUrl = document.getElementById("deployment-preview") ? project.previewUrl : project.liveUrl;
         if (applicationUrl) projectLink.href = applicationUrl;
       }
       document.getElementById("repo-issues-link").href = "https://" + ghWebHost + "/" + GITHUB_OWNER + "/" + REPO + "/issues";
